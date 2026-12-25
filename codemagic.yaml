@@ -1,0 +1,253 @@
+workflows:
+  android-build:
+    name: Android Expo Native Build
+    instance_type: mac_mini_m2
+    max_build_duration: 35
+    environment:
+      java: 21
+      node: 22
+    scripts:
+      - name: Prepare Expo template and fetch build config from Supabase
+        script: |
+          cd expo-template
+          npm install
+
+          node -e "
+            const fs = require('fs');
+            const https = require('https');
+
+            const downloadFile = (url, dest) => new Promise((resolve) => {
+              if (!url || !url.startsWith('http')) return resolve(false);
+              const file = fs.createWriteStream(dest);
+              https.get(url, (res) => {
+                if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                  return downloadFile(res.headers.location, dest).then(resolve);
+                }
+                if (res.statusCode !== 200) return resolve(false);
+                res.pipe(file);
+                file.on('finish', () => file.close(() => resolve(true)));
+              }).on('error', () => resolve(false));
+            });
+
+            async function run() {
+              const supabaseUrl = process.env.SUPABASE_URL;
+              const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+              const buildId = process.env.BUILD_ID;
+
+              let buildConfig = {
+                appName: process.env.APP_NAME || 'AppFism App',
+                packageName: process.env.PACKAGE_NAME || 'com.appfism.wrapper',
+                websiteUrl: process.env.WEBSITE_URL || 'https://appfism.com',
+                primaryColor: process.env.PRIMARY_COLOR || '#3B82F6',
+                accentColor: process.env.ACCENT_COLOR || '#8B5CF6',
+                navigationStyle: 'bottom-tabs',
+                navItems: [],
+                features: []
+              };
+
+              if (supabaseUrl && serviceKey && buildId) {
+                const res = await fetch(\`\${supabaseUrl}/rest/v1/app_builds?id=eq.\${buildId}&select=*\`, {
+                  headers: {
+                    apikey: serviceKey,
+                    Authorization: \`Bearer \${serviceKey}\`
+                  }
+                });
+                if (res.ok) {
+                  const rows = await res.json();
+                  if (rows && rows[0]) {
+                    const row = rows[0];
+                    const cfg = row.config || {};
+                    buildConfig = {
+                      ...buildConfig,
+                      ...cfg,
+                      appName: row.app_name || buildConfig.appName,
+                      packageName: row.package_name || buildConfig.packageName,
+                      websiteUrl: row.website_url || buildConfig.websiteUrl
+                    };
+                    if (cfg.customIcon) await downloadFile(cfg.customIcon, 'assets/icon.png');
+                    if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png');
+                  }
+                }
+              }
+
+              fs.writeFileSync('runtime-config.json', JSON.stringify(buildConfig, null, 2));
+              console.log('Runtime config hazirlandi:', JSON.stringify(buildConfig, null, 2));
+            }
+            run();
+          "
+
+      - name: Generate Native Android Project (Expo Prebuild)
+        script: |
+          cd expo-template
+          npx expo prebuild --platform android --clean
+
+      - name: Build Android APK / AAB
+        script: |
+          export JAVA_HOME=$(/usr/libexec/java_home -v 21 2>/dev/null || echo "$JAVA_HOME")
+          export PATH="$JAVA_HOME/bin:$PATH"
+          cd expo-template/android
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease
+
+    artifacts:
+      - expo-template/android/app/build/outputs/**/*.apk
+      - expo-template/android/app/build/outputs/**/*.aab
+
+    publishing:
+      scripts:
+        - name: Notify webhook on completion
+          script: |
+            if [ -n "$CM_WEBHOOK_URL" ]; then
+              BUILD_STATUS="finished"
+              if [ "$CM_BUILD_STEP_STATUS" = "failure" ]; then
+                BUILD_STATUS="failed"
+              fi
+
+              APK_PATH=$(find expo-template/android/app/build/outputs -name "*.apk" -type f | head -1)
+              APK_SIZE=0
+              if [ -n "$APK_PATH" ]; then
+                APK_SIZE=$(stat -f%z "$APK_PATH" 2>/dev/null || stat --printf="%s" "$APK_PATH" 2>/dev/null || echo 0)
+              fi
+
+              curl -X POST "$CM_WEBHOOK_URL" \
+                -H "Content-Type: application/json" \
+                -d "{
+                  \"build\": {
+                    \"_id\": \"$CM_BUILD_ID\",
+                    \"status\": \"$BUILD_STATUS\",
+                    \"artefacts\": [{
+                      \"type\": \"apk\",
+                      \"name\": \"$APP_NAME.apk\",
+                      \"url\": \"${CM_ARTIFACT_LINKS:-}\",
+                      \"size\": $APK_SIZE
+                    }],
+                    \"message\": \"Expo Android Build $BUILD_STATUS for $APP_NAME\"
+                  }
+                }" || echo "Webhook notification failed (non-fatal)"
+            fi
+
+  ios-build:
+    name: iOS Expo Native Build
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      node: 22
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Prepare Expo template and fetch build config from Supabase
+        script: |
+          cd expo-template
+          npm install
+
+          node -e "
+            const fs = require('fs');
+            const https = require('https');
+
+            const downloadFile = (url, dest) => new Promise((resolve) => {
+              if (!url || !url.startsWith('http')) return resolve(false);
+              const file = fs.createWriteStream(dest);
+              https.get(url, (res) => {
+                if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                  return downloadFile(res.headers.location, dest).then(resolve);
+                }
+                if (res.statusCode !== 200) return resolve(false);
+                res.pipe(file);
+                file.on('finish', () => file.close(() => resolve(true)));
+              }).on('error', () => resolve(false));
+            });
+
+            async function run() {
+              const supabaseUrl = process.env.SUPABASE_URL;
+              const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+              const buildId = process.env.BUILD_ID;
+
+              let buildConfig = {
+                appName: process.env.APP_NAME || 'AppFism App',
+                packageName: process.env.BUNDLE_ID || 'com.appfism.wrapper',
+                websiteUrl: process.env.WEBSITE_URL || 'https://appfism.com',
+                primaryColor: process.env.PRIMARY_COLOR || '#3B82F6',
+                accentColor: process.env.ACCENT_COLOR || '#8B5CF6',
+                navigationStyle: 'bottom-tabs',
+                navItems: [],
+                features: []
+              };
+
+              if (supabaseUrl && serviceKey && buildId) {
+                const res = await fetch(\`\${supabaseUrl}/rest/v1/app_builds?id=eq.\${buildId}&select=*\`, {
+                  headers: {
+                    apikey: serviceKey,
+                    Authorization: \`Bearer \${serviceKey}\`
+                  }
+                });
+                if (res.ok) {
+                  const rows = await res.json();
+                  if (rows && rows[0]) {
+                    const row = rows[0];
+                    const cfg = row.config || {};
+                    buildConfig = {
+                      ...buildConfig,
+                      ...cfg,
+                      appName: row.app_name || buildConfig.appName,
+                      packageName: row.package_name || buildConfig.packageName,
+                      websiteUrl: row.website_url || buildConfig.websiteUrl
+                    };
+                    if (cfg.customIcon) await downloadFile(cfg.customIcon, 'assets/icon.png');
+                    if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png');
+                  }
+                }
+              }
+
+              fs.writeFileSync('runtime-config.json', JSON.stringify(buildConfig, null, 2));
+            }
+            run();
+          "
+
+      - name: Generate Native iOS Project (Expo Prebuild)
+        script: |
+          cd expo-template
+          npx expo prebuild --platform ios --clean
+          cd ios
+          pod install --repo-update
+
+      - name: Archive Unsigned iOS App and Package IPA
+        script: |
+          cd expo-template/ios
+          WORKSPACE_FILE="$(basename "$(find . -maxdepth 1 -name '*.xcworkspace' | head -1)")"
+          SCHEME_NAME="${WORKSPACE_FILE%.xcworkspace}"
+
+          xcodebuild \
+            -workspace "$WORKSPACE_FILE" \
+            -scheme "$SCHEME_NAME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            -archivePath "$CM_BUILD_DIR/build/ios/App.xcarchive" \
+            archive
+
+          mkdir -p "$CM_BUILD_DIR/build/ios/ipa"
+          cd "$CM_BUILD_DIR/build/ios/App.xcarchive/Products/Applications"
+          mkdir -p Payload
+          cp -r *.app Payload/
+          zip -r "$CM_BUILD_DIR/build/ios/ipa/$APP_NAME.ipa" Payload
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+
+    publishing:
+      scripts:
+        - name: Notify webhook on completion
+          script: |
+            if [ -n "$CM_WEBHOOK_URL" ]; then
+              BUILD_STATUS="finished"
+              if [ "$CM_BUILD_STEP_STATUS" = "failure" ]; then
+                BUILD_STATUS="failed"
+              fi
+
+              IPA_PATH=$(find build/ios/ipa -name "*.ipa" -type f | head -1)
+              IPA_SIZE=0
+              if [ -n "$IPA_PATH" ]; then
