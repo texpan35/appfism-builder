@@ -251,3 +251,11 @@ workflows:
               IPA_PATH=$(find build/ios/ipa -name "*.ipa" -type f | head -1)
               IPA_SIZE=0
               if [ -n "$IPA_PATH" ]; then
+
+                IPA_SIZE=$(stat -f%z "$IPA_PATH" 2>/dev/null || stat --printf="%s" "$IPA_PATH" 2>/dev/null || echo 0)
+              fi
+
+              curl -X POST "$CM_WEBHOOK_URL" \
+                -H "Content-Type: application/json" \
+                -d "{"build":{"_id":"$CM_BUILD_ID","status":"$BUILD_STATUS","artefacts":[{"type":"ipa","name":"$APP_NAME.ipa","url":"${CM_ARTIFACT_LINKS:-}","size":$IPA_SIZE}],"message":"Expo iOS Build $BUILD_STATUS for $APP_NAME"}}" || echo "Webhook notification failed (non-fatal)"
+            fi
