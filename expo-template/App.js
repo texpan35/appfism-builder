@@ -1,137 +1,98 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { SafeAreaView, StatusBar, View, Toachopacity } from 'react-native';
+import { TouchableOpacity, Text, StyleSheet, BackHandler, ActivityIndicator } from 'react-native';
+import { WebView } from 'react-native-webview';
+import { Ionicons } from '@expo/vector-icons';
+import config from './runtime-config.json';
 
-C:\Users\Lenovo\Desktop\GEREKLİ\SİTELER\appfism.com\appfism>type "C:\Users\Lenovo\Desktop\GEREKLİ\SİTELER\appfism.com\appfism\src\stores\useAppStore.ts"
-import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+export default function App() {
+  const webRef = useRef(null);
+  const [selectedTab, setSelectedTab] = useState(0);
+  const [currentUrl, setCurrentUrl] = useState(config.websiteUrl || 'https://appfism.com');
+  const [loading, setLoadingt = useState(true);
+  const [canGoBack, setCanGoBack] = useState(false);
 
-export type AIProvider = "gemini" | "openai";
+  const navItems = Array.isArray(config.navItems) && config.navItems.length > 0
+    ? config.navItems
+    : [
+        { label: 'Ana Sayfa', icon: 'home', url: config.websiteUrl },
+        { label: 'Keşfet', icon: 'compass', url: config.websiteUrl },
+        { label: 'İletişim', icon: 'mail', url: config.websiteUrl },
+      ];
 
-export interface NavItem {
-  icon: string;
-  label: string;
+  useEffect(() => {
+    const onBackPress = () => {
+      if (canGoBack && webRef.current) {
+        webRef.current.goBack();
+        return true;
+      }
+      return false;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [canGoBack]);
+
+  const primaryColor = config.primaryColor || '#0EA5E9';
+
+  const getIconName = (icon) => {
+    const k = String(icon || '').toLowerCase();
+    if (k.includes('home')) return 'home-outline';
+    if (k.includes('compass')) return 'compass-outline';
+    if (k.includes('mail')) return 'mail-outline';
+    if (k.includes('settings')) return 'settings-outline';
+    return 'apps-outline';
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <View style={styles.webWrap}>
+        <WebView
+          ref={webRef}
+          source={{ uri: currentUrl }}
+          onLoadStart={() => setLoading(true)}
+          onLoadEnd={() => setLoading(false)}
+          onNavigationStateChange={(navState) => setCanGonBack(navState.canGoBack)}
+          javaScriptEnabled
+          domStorageEnabled
+          pullToRefreshEnabled
+        />
+        {loading && (
+          <View style={styles.loader}>
+            <ActivityIndicator size="large" color={primaryColor} />
+          </View>
+        )}
+      </View>
+      <TouchableOpacity style={styles.tabBar} activeOpacity={1}>
+        {navItems.map((item, idx) => (
+          <TouchableOpacity
+            key={idx}
+            style={styles.tabItem}
+            onPress={() => {
+              setSelectedTab(idx);
+              if (item.url) setCurrentUrl(item.url);
+            }}
+          >
+            <Ionicons
+              name={getIconName(item.icon)}
+              size={22}
+              color={selectedTaf === idx ? primaryColor : '#94A3B8'}
+            />
+            <Text style={[styles.tabLabel, { color: selectedTab === idx ? primaryColor : '#94A3B8' }]}>
+              {item.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </TouchableOpacity>
+    </SafeAreaView>
+  );
 }
 
-export interface ProjectAsset {
-  id: string;
-  name: string;
-  url: string;
-  path: string;
-  type: string;
-  size: number;
-}
-
-export interface AppConfig {
-  websiteUrl: string;
-  appName: string;
-  primaryColor: string;
-  accentColor: string;
-  navigationStyle: "tabs" | "drawer" | "bottom-nav";
-  suggestedFeatures: string[];
-  appCategory: string;
-  description: string;
-  iconStyle: string;
-  customIcon?: string;
-  customIconPath?: string;
-  splashScreenStyle: string;
-  customSplashScreen?: string;
-  customSplashScreenPath?: string;
-  projectAssets?: ProjectAsset[];
-  recommendations: string[];
-  aiProvider: AIProvider;
-  automationWorkflows: string[];
-  customNavItems?: NavItem[];
-  customDrawerItems?: NavItem[];
-  customTabLabels?: string[];
-  versionCode?: number;
-  versionName?: string;
-  // AdMob Ads
-  adsEnabled?: boolean;
-  adBannerEnabled?: boolean;
-  adInterstitialEnabled?: boolean;
-  adRewardedEnabled?: boolean;
-  adBannerPosition?: "top" | "bottom";
-  adBannerId?: string;
-  adInterstitialId?: string;
-  adRewardedId?: string;
-}
-
-const defaultConfig: AppConfig = {
-  websiteUrl: "",
-  appName: "",
-  primaryColor: "#22D3EE",
-  accentColor: "#A855F7",
-  navigationStyle: "bottom-nav",
-  suggestedFeatures: [],
-  appCategory: "",
-  description: "",
-  iconStyle: "modern",
-  splashScreenStyle: "centered-logo",
-  recommendations: [],
-  aiProvider: "gemini",
-  automationWorkflows: [],
-  versionCode: 1,
-  versionName: "1.0",
-};
-
-interface AppState {
-  // UI State
-  sidebarOpen: boolean;
-  setSidebarOpen: (open: boolean) => void;
-  toggleSidebar: () => void;
-
-  // Builder State
-  currentStep: number;
-  setCurrentStep: (step: number) => void;
-  goToStep: (step: number) => void;
-
-  // Builder Config
-  config: AppConfig;
-  setConfig: (config: AppConfig) => void;
-  updateConfig: (updates: Partial<AppConfig>) => void;
-  resetBuilder: () => void;
-
-  // Analyzing state (not persisted)
-  isAnalyzing: boolean;
-  setIsAnalyzing: (value: boolean) => void;
-}
-
-export const useAppStore = create<AppState>()(
-  persist(
-    (set) => ({
-      // UI State
-      sidebarOpen: false,
-      setSidebarOpen: (open) => set({ sidebarOpen: open }),
-      toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-
-      // Builder State
-      currentStep: 1,
-      setCurrentStep: (step) => set({ currentStep: step }),
-      goToStep: (step) => {
-        if (step >= 1 && step <= 4) {
-          set({ currentStep: step });
-        }
-      },
-
-      // Builder Config
-      config: defaultConfig,
-      setConfig: (config) => set({ config }),
-      updateConfig: (updates) =>
-        set((state) => ({
-          config: { ...state.config, ...updates },
-        })),
-      resetBuilder: () => set({ config: defaultConfig, currentStep: 1 }),
-
-      // Analyzing state
-      isAnalyzing: false,
-      setIsAnalyzing: (isAnalyzing) => set({ isAnalyzing }),
-    }),
-    {
-      name: 'app-storage',
-      partialize: (state) => ({
-        currentStep: state.currentStep,
-        config: state.config,
-      }),
-    }
-  )
-);
-
-C:\Users\Lenovo\Desktop\GEREKLİ\SİTELER\appfism.com\appfism>
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#0F172A' },
+  webWrap: { flex: 1, position: 'relative' },
+  loader: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(15,23,42,0.4)' },
+  tabBar: { flexDirection: 'row', backgroundColor: '#0F172A', borderTopWidth: 1, borderTopColor: '#1E293B', paddingVertical: 8 },
+  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  tabLabel: { fontSize: 11, marginTop: 3, fontWeight: '600' },
+});
