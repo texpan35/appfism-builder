@@ -1,58 +1,25 @@
-const fs = require('fs');
-const path = require('path');
-
-let runtimeConfig = {};
-const configPath = path.join(__dirname, 'runtime-config.json');
-if (fs.existsSync(configPath)) {
-  runtimeConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+{
+  "name": "appfism-native-app",
+  "version": "1.0.0",
+  "main": "expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios"
+  },
+  "dependencies": {
+    "expo": "~52.0.0",
+    "expo-status-bar": "~2.0.0",
+    "react": "18.3.1",
+    "react-native": "0.76.5",
+    "react-native-webview": "13.12.5",
+    "react-native-safe-area-context": "4.14.0",
+    "expo-notifications": "~0.29.0",
+    "expo-constants": "~17.0.0",
+    "@expo/vector-icons": "^14.0.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.0"
+  },
+  "private": true
 }
-
-const appName = process.env.APP_NAME || runtimeConfig.appName || 'AppFism App';
-const packageName = process.env.PACKAGE_NAME || process.env.BUNDLE_ID || runtimeConfig.packageName || 'com.appfism.wrapper';
-const primaryColor = process.env.PRIMARY_COLOR || runtimeConfig.primaryColor || '#3B82F6';
-const versionName = runtimeConfig.versionName || '1.0.0';
-const versionCode = Number(runtimeConfig.versionCode) || 1;
-
-const hasIcon = fs.existsSync(path.join(__dirname, 'assets', 'icon.png'));
-const hasSplash = fs.existsSync(path.join(__dirname, 'assets', 'splash.png'));
-
-module.exports = {
-  expo: {
-    name: appName,
-    slug: appName.toLowerCase().replace(/[^a-z0-9]/g, '-') || 'appfism-app',
-    version: versionName,
-    orientation: 'portrait',
-    userInterfaceStyle: 'automatic',
-    ...(hasIcon ? { icon: './assets/icon.png' } : {}),
-    splash: {
-      ...(hasSplash ? { image: './assets/splash.png' } : {}),
-      resizeMode: 'contain',
-      backgroundColor: primaryColor
-    },
-    ios: {
-      supportsTablet: true,
-      bundleIdentifier: packageName,
-      infoPlist: {
-        ITSAppUsesNonExemptEncryption: false
-      }
-    },
-    android: {
-      package: packageName,
-      versionCode: versionCode,
-      adaptiveIcon: {
-        ...(hasIcon ? { foregroundImage: './assets/icon.png' } : {}),
-        backgroundColor: primaryColor
-      },
-      permissions: ['INTERNET', 'ACCESS_NETWORK_STATE', 'POST_NOTIFICATIONS']
-    },
-    extra: {
-      websiteUrl: process.env.WEBSITE_URL || runtimeConfig.websiteUrl || 'https://appfism.com',
-      primaryColor,
-      accentColor: process.env.ACCENT_COLOR || runtimeConfig.accentColor || '#8B5CF6',
-      navigationStyle: runtimeConfig.navigationStyle || 'bottom-tabs',
-      navItems: runtimeConfig.navItems || [],
-      features: runtimeConfig.features || []
-    }
-  }
-};
-
