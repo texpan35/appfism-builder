@@ -1,0 +1,24 @@
+{
+  "appName": "APPFISM App",
+  "packageName": "com.appfism.app",
+  "websiteUrl": "https://mehmetsalik.com",
+  "primaryColor": "#0EA5E9",
+  "accentColor": "#6366F1",
+  "navItems": [
+    {
+      "label": "Ana Sayfa",
+      "icon": "home",
+      "url": "https://mehmetsalik.com"
+    },
+    {
+      "label": "Projelerimiz",
+      "icon": "compass",
+      "url": "https://mehmetsalik.com"
+    },
+    {
+      "label": "İletişim",
+      "icon": "mail",
+      "url": "https://mehmetsalik.com"
+    }
+  ]
+}
