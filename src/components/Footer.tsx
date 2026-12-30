@@ -1,78 +1,51 @@
-import { Github, Twitter, Linkedin } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useSystemSettings } from "@/hooks/useSystemSettings";
 import ThemeAwareLogo from "@/components/ThemeAwareLogo";
 
 const Footer = () => {
-  const { settings } = useSystemSettings();
-
   return (
-    <footer className="border-t border-border py-16 pb-28 md:pb-16">
-      <div className="container mx-auto px-6">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12">
-          {/* Logo & Description */}
-          <div className="md:col-span-1">
-            <div className="flex items-center gap-3 mb-4">
-              <ThemeAwareLogo className="w-10 h-10 rounded-xl" />
-              <span className="font-display text-xl font-bold text-foreground">{settings.app_name}</span>
-            </div>
-            <p className="text-muted-foreground text-sm mb-6">
-              AI-powered no-code platform to convert any website into a native mobile app.
-            </p>
-            <div className="flex items-center gap-4">
-              <a href="#" className="text-muted-foreground hover:text-primary transition-colors">
-                <Twitter className="w-5 h-5" />
-              </a>
-              <a href="#" className="text-muted-foreground hover:text-primary transition-colors">
-                <Github className="w-5 h-5" />
-              </a>
-              <a href="#" className="text-muted-foreground hover:text-primary transition-colors">
-                <Linkedin className="w-5 h-5" />
-              </a>
-            </div>
+    <footer className="border-t border-border/60 bg-card/40 backdrop-blur-sm">
+      <div className="container mx-auto px-4 sm:px-6 py-12">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
+          <div className="md:col-span-2 space-y-3">
+            <Link to="/" className="inline-flex items-center">
+              <ThemeAwareLogo className="h-9" />
+            </Link>
+            <p className="text-sm text-muted-foreground max-w-md leading-relaxed">
+              Not just a WebView. Build native Android (APK/AAB) and iOS (IPA) apps with native bottom navigation, push notifications, and offline support.</p>
           </div>
-
-          {/* Product */}
           <div>
-            <h4 className="font-display font-semibold text-foreground mb-4">Product</h4>
-            <ul className="space-y-3">
-              <li><a href="/#features" className="text-muted-foreground hover:text-foreground transition-colors text-sm">Features</a></li>
-              <li><a href="/#pricing" className="text-muted-foreground hover:text-foreground transition-colors text-sm">Pricing</a></li>
-              <li><a href="/#platforms" className="text-muted-foreground hover:text-foreground transition-colors text-sm">Platforms</a></li>
-              <li><Link to="/help" className="text-muted-foreground hover:text-foreground transition-colors text-sm">Help Center</Link></li>
+            <h4 className="font-semibold text-sm text-foreground mb-3">Platform</h4>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li><a href="/#features" className="hover:text-primary transition-colors">Features</a></li>
+              <li><a href="/#how-it-works" className="hover:text-primary transition-colors">How It Works?</a></li>
+              <li><a href="/#pricing" className="hover:text-primary transition-colors">Pricing</a></li>
+              <li><Link to="/builder" className="hover:text-primary transition-colors">App Builder</Link></li>
             </ul>
           </div>
-
-          {/* Company */}
           <div>
-            <h4 className="font-display font-semibold text-foreground mb-4">Company</h4>
-            <ul className="space-y-3">
-              <li><a href="#" className="text-muted-foreground hover:text-foreground transition-colors text-sm">About</a></li>
-              <li><a href="#" className="text-muted-foreground hover:text-foreground transition-colors text-sm">Blog</a></li>
-              <li><a href="#" className="text-muted-foreground hover:text-foreground transition-colors text-sm">Careers</a></li>
-              <li><a href="#" className="text-muted-foreground hover:text-foreground transition-colors text-sm">Contact</a></li>
-            </ul>
-          </div>
-
-          {/* Legal */}
-          <div>
-            <h4 className="font-display font-semibold text-foreground mb-4">Legal</h4>
-            <ul className="space-y-3">
-              <li><Link to="/privacy" className="text-muted-foreground hover:text-foreground transition-colors text-sm">Privacy Policy</Link></li>
-              <li><Link to="/terms" className="text-muted-foreground hover:text-foreground transition-colors text-sm">Terms of Service</Link></li>
-              <li><Link to="/privacy" className="text-muted-foreground hover:text-foreground transition-colors text-sm">GDPR</Link></li>
-              <li><Link to="/privacy#cookies" className="text-muted-foreground hover:text-foreground transition-colors text-sm">Cookie Policy</Link></li>
+            <h4 className="font-semibold text-sm text-foreground mb-3">Legal &amp; Support</h4>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li><Link to="/privacy" className="hover:text-primary transition-colors">Privacy Policy</Link></li>
+              <li><Link to="/terms" className="hover:text-primary transition-colors">Terms of Service</Link></li>
+              <li><Link to="/help" className="hover:text-primary transition-colors">Help Center</Link></li>
+              <li><a href="mailto:info@appfism.com" className="hover:text-primary transition-colors">info@appfism.com</a></li>
             </ul>
           </div>
         </div>
 
-        {/* Bottom */}
-        <div className="border-t border-border pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
-          <p className="text-muted-foreground text-sm">
-            © {new Date().getFullYear()} {settings.app_name}. All rights reserved.
-          </p>
-          <p className="text-muted-foreground text-sm">
-            Made with ❤️ by <a href="https://wrapcoders.com" target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground hover:text-primary transition-colors">WRAPCODERS</a>
+        <div className="pt-6 border-t border-border/50 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
+          <p>© {new Date().getFullYear()} <span className="notranslate" translate="no">APPFISM</span> (appfism.com). All rights reserved.</p>
+          <p className="flex items-center gap-1.5">
+            <a
+              href="https://mehmetsalik.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              translate="no"
+              className="font-bold bg-gradient-to-r from-cyan-400 via-blue-400 to-purple-400 bg-clip-text text-transparent hover:opacity-85 transition-opacity"
+            >
+              <span className="notranslate" translate="no">Mehmet SALIK</span>
+            </a>
+            <span>Dijital Ekosistemi tarafından desteklenmektedir</span>
           </p>
         </div>
       </div>

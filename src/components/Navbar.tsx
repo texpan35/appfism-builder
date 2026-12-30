@@ -116,7 +116,7 @@ const Navbar = () => {
       "transition-colors cursor-pointer relative",
       activeSection === sectionId 
         ? "text-primary font-medium" 
-        : "text-muted-foreground hover:text-foreground"
+        : "text-slate-200 hover:text-foreground"
     );
 
   // Fetch user profile for avatar
@@ -205,7 +205,7 @@ const Navbar = () => {
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2 sm:gap-3 min-w-0">
             <ThemeAwareLogo />
-            <span className="font-display text-base sm:text-xl font-bold text-foreground truncate">{settings.app_name}</span>
+            
           </Link>
 
           {/* Desktop Navigation */}
@@ -222,7 +222,7 @@ const Navbar = () => {
                     "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors",
                     location.pathname === '/builder'
                       ? "bg-primary text-primary-foreground"
-                      : "bg-primary/10 text-primary hover:bg-primary/20"
+                      : "bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 hover:bg-cyan-500/30"
                   )}
                 >
                   Try to Build
@@ -239,7 +239,7 @@ const Navbar = () => {
                 {allProjects && allProjects.length > 0 && (
                   <>
                     <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="text-xs text-muted-foreground font-normal flex items-center justify-between">
+                    <DropdownMenuLabel className="text-xs text-slate-200 font-normal flex items-center justify-between">
                       <span>Recent Projects ({allProjects.length})</span>
                       {totalProjectPages > 1 && (
                         <span className="flex items-center gap-0.5">
@@ -269,13 +269,13 @@ const Navbar = () => {
                             className="flex-1 px-2 py-1.5 cursor-pointer flex flex-col items-start gap-0.5"
                           >
                             <span className="font-medium truncate max-w-[160px]">{project.app_name}</span>
-                            <span className="text-xs text-muted-foreground">
+                            <span className="text-xs text-slate-200">
                               {formatDistanceToNow(new Date(project.updated_at), { addSuffix: true })}
                             </span>
                           </Link>
                           <button
                             onClick={(e) => handleDeleteClick(e, project)}
-                            className="p-1.5 mr-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
+                            className="p-1.5 mr-1 rounded hover:bg-destructive/10 text-slate-200 hover:text-destructive transition-colors"
                             title="Delete project"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -285,7 +285,7 @@ const Navbar = () => {
                     ))}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
-                      <Link to="/dashboard" className="cursor-pointer flex items-center gap-2 text-muted-foreground">
+                      <Link to="/dashboard" className="cursor-pointer flex items-center gap-2 text-slate-200">
                         <FolderOpen className="w-4 h-4" />
                         View All Projects
                       </Link>
@@ -406,7 +406,7 @@ const Navbar = () => {
                 "flex items-center gap-2 py-2 cursor-pointer",
                 location.pathname === '/builder'
                   ? "text-primary font-medium"
-                  : "text-muted-foreground hover:text-foreground"
+                  : "text-slate-200 hover:text-foreground"
               )}
             >
               <Plus className="w-4 h-4" />
@@ -415,7 +415,7 @@ const Navbar = () => {
             <Link 
               to="/dashboard" 
               onClick={() => setIsOpen(false)}
-              className="flex items-center gap-2 py-2 cursor-pointer text-muted-foreground hover:text-foreground"
+              className="flex items-center gap-2 py-2 cursor-pointer text-slate-200 hover:text-foreground"
             >
               <FolderOpen className="w-4 h-4" />
               My Projects

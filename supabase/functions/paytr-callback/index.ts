@@ -1,5 +1,5 @@
-import { serve } from "https://deno.land";
-import { createClient } from "https://esm.sh";
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 async function hmacSha256Base64(key: string, data: string): Promise<string> {
   const enc = new TextEncoder();
@@ -14,7 +14,7 @@ async function hmacSha256Base64(key: string, data: string): Promise<string> {
   return btoa(String.fromCharCode(...new Uint8Array(sig)));
 }
 
-serve(async (req) => {
+Deno.Deno.serve(async (req) => {
   try {
     const form = await req.formData();
     const merchantOid = String(form.get("merchant_oid") || "");

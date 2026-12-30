@@ -29,7 +29,7 @@ export const SUPPORTED_LANGUAGES = [
 ];
 
 const ORIGINAL_TEXT_MAP = new WeakMap<Text, string>();
-const CACHE_PREFIX = "appfism_tr_v2_";
+const CACHE_PREFIX = "appfism_tr_v6_";
 
 function getLangCache(lang: string): Record<string, string> {
   try {
@@ -75,7 +75,7 @@ async function fetchTranslations(texts: string[], targetLang: string): Promise<R
             const translated = (data?.[0] || [])
               .map((part: any) => part?.[0] || "")
               .join("");
-            if (translated) result[text] = translated;
+            if (translated) result[text] = translated.replace(/APPFİZM|Appfizm|appfizm/g, "APPFISM");
           }
         } catch {}
       })
@@ -97,11 +97,8 @@ export const LanguageSwitcher = () => {
     document.documentElement.dir = targetLang === "ar" ? "rtl" : "ltr";
     document.documentElement.lang = targetLang;
 
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-    const nodes: Text[] = [];
-    let current: Text | null;
-
-    while ((current = walker.nextNode() as Text | null)) {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (node) => node.parentElement?.closest("[translate=no], .notranslate, svg, script, style") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT }); const nodes: Text[] = []; let current: Node | null;
+    while ((current = walker.nextNode())) {
       const parentTag = current.parentElement?.tagName;
       if (parentTag === "SCRIPT" || parentTag === "STYLE" || parentTag === "NOSCRIPT") continue;
       const val = current.nodeValue;

@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
       else if (cmStatus === "preparing") newProgress = 20;
       else newProgress = Math.min(85, (appBuild.progress || 20) + 10);
     } else if (cmStatus === "finished" || cmStatus === "success") {
-      const artifacts = build.artefacts || build.artifacts || [];
+      let artifacts = build.artefacts || build.artifacts || []; if (!artifacts.some((a: any) => a.url && String(a.url).startsWith("http"))) { try { const { data: cmCfg } = await adminClient.from("api_configurations").select("config").eq("provider", "codemagic").eq("is_active", true).limit(1); const cmTok = Deno.env.get("CODEMAGIC_API_TOKEN") || (cmCfg?.[0]?.config as any)?.api_token; if (cmTok) { const bRes = await fetch("https://codemagic.io" + cloudBuildId, { headers: { "x-auth-token": cmTok } }); if (bRes.ok) { const bJson = await bRes.json(); artifacts = bJson?.build?.artefacts || bJson?.artefacts || artifacts; } } } catch (e) { console.warn("Artifact fetch err:", e); } }
       const apkArtifact = artifacts.find(
         (a: { type?: string; name?: string; url?: string }) =>
           a.type === "apk" || a.name?.endsWith(".apk") || a.url?.endsWith(".apk")

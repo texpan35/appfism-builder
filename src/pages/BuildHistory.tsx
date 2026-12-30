@@ -3,6 +3,7 @@ import { BuildDetailsDrawer } from "@/components/builder/BuildDetailsDrawer";
 import AppleIcon from "@/components/builder/AppleIcon";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { projectsApi, buildApi, AppBuild } from "@/lib/api";
+import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -98,7 +99,14 @@ const BuildHistory = () => {
   const [retryDialogOpen, setRetryDialogOpen] = useState(false);
   const [buildToRetry, setBuildToRetry] = useState<Build | null>(null);
   const [retryingBuildId, setRetryingBuildId] = useState<string | null>(null);
-  const [detailsBuild, setDetailsBuild] = useState<Build | null>(null);
+  const [detailsBuild, setDetailsBuild] = useState(null as any);
+  const [testingId, setTestingId] = useState(null as any);
+  const [testDevice, setTestDevice] = useState("auto");
+  const [publishBuild, setPublishBuild] = useState(null as any);
+  const [storeKey, setStoreKey] = useState("");
+  const [isPublishing, setIsPublishing] = useState(false);
+  const handleLiveTest = async (b: any, dev: string) => { if (!b.download_url) return; setTestingId(b.id); try { const p = getPlatformFromConfig(b.config); const res = await supabase.functions.invoke("appetize-upload", { body: { buildId: b.id, downloadUrl: b.download_url, platform: p } }); if (res.error) throw res.error; if (res.data?.error) throw new Error(res.data.error); const dParam = dev === "auto" ? (p === "ios" ? "iphone15pro" : "pixel7") : dev; const sep = res.data.previewUrl.includes("?") ? String.fromCharCode(38) : "?"; window.open(res.data.previewUrl + sep + "device=" + dParam, "_blank", "noopener,noreferrer"); } catch (e: any) { toast.error(e?.message ?? "Simulator failed"); } finally { setTestingId(null); } };
+  const handlePublishStore = async () => { if (!publishBuild) return; setIsPublishing(true); try { const p = getPlatformFromConfig(publishBuild.config); const res = await supabase.functions.invoke("publish-to-store", { body: { buildId: publishBuild.id, platform: p, storeKeyJson: storeKey } }); if (res.error) throw res.error; if (res.data?.error) { toast.error(res.data.error); } else { toast.success(res.data?.message ?? "Submitted to store!"); setPublishBuild(null); setStoreKey(""); } } catch (e: any) { toast.error(e?.message ?? "Publish failed"); } finally { setIsPublishing(false); } };
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
 
@@ -409,7 +417,7 @@ const BuildHistory = () => {
                                   <span className="hidden sm:inline">Retry</span>
                                 </Button>
                               )}
-                              {build.download_url && build.status === "completed" && (
+                              {build.download_url && ["completed","complete"].includes(build.status) && (<><div className="flex items-center gap-1"><select value={testDevice} onChange={(e) => setTestDevice(e.target.value)} className="h-8 rounded-md border border-cyan-400/40 bg-background px-2 text-xs"><option value="auto">Auto Device</option><option value="pixel7">Android Phone</option><option value="iphone15pro">iPhone</option><option value="pixeltablet">Android Tablet</option><option value="ipadpro129">iPad Tablet</option></select><Button variant="outline" size="sm" className="gap-1.5 border-cyan-400/50 text-cyan-300" disabled={testingId === build.id} onClick={() => handleLiveTest(build, testDevice)}>{testingId === build.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Smartphone className="w-3.5 h-3.5" />}Live Test</Button><Button variant="outline" size="sm" className="gap-1.5 border-purple-400/50 text-purple-300" onClick={() => setPublishBuild(build)}>Publish to Store</Button></div>
                                 <Button
                                   variant="default"
                                   size="sm"
@@ -425,7 +433,7 @@ const BuildHistory = () => {
                                     <Download className="w-4 h-4" />
                                     Download
                                   </a>
-                                </Button>
+                                </Button></>
                               )}
                               <Button
                                 variant="outline"
@@ -450,7 +458,7 @@ const BuildHistory = () => {
                                   <ExternalLink className="w-4 h-4" />
                                   <span className="hidden sm:inline">View Site</span>
                                 </a>
-                              </Button>
+                                </Button>
                             </div>
                           </div>
 
@@ -527,6 +535,7 @@ const BuildHistory = () => {
         </AlertDialogContent>
       </AlertDialog>
 
+      {publishBuild && (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"><div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 space-y-4 shadow-2xl"><h3 className="text-lg font-bold">Publish to Store ({publishBuild.app_name})</h3><p className="text-xs text-muted-foreground">{getPlatformFromConfig(publishBuild.config) === "ios" ? "Paste your App Store Connect API JSON (key_id, issuer_id, private_key)." : "Paste your Google Play Console Service Account JSON (client_email, private_key)."}</p><p className="text-[11px] text-emerald-400">Security Notice: Your store API keys are never stored on our servers; they are used once in memory only to submit your app.</p><textarea rows={5} value={storeKey} onChange={(e) => setStoreKey(e.target.value)} placeholder="Paste your store API key JSON here..." className="w-full rounded-md border border-input bg-background p-3 text-xs font-mono" /><div className="flex justify-end gap-2"><Button variant="outline" onClick={() => { setPublishBuild(null); setStoreKey(""); }}>Cancel</Button><Button variant="hero" disabled={isPublishing} onClick={handlePublishStore}>{isPublishing ? "Submitting..." : "Submit to Store"}</Button></div></div></div>)}
       <BuildDetailsDrawer
         build={detailsBuild}
         open={!!detailsBuild}
