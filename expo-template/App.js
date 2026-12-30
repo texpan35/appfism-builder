@@ -8,10 +8,21 @@ import {
   StyleSheet,
   BackHandler,
   ActivityIndicator,
+  Linking,
+  Platform,
 } from "react-native";
 import { WebView } from "react-native-webview";
 import { Ionicons } from "@expo/vector-icons";
+import * as Notifications from "expo-notifications";
 import config from "./runtime-config.json";
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+  }),
+});
 
 export default function App() {
   const webRef = useRef(null);
@@ -20,6 +31,7 @@ export default function App() {
     config.websiteUrl || "https://appfism.com"
   );
   const [loading, setLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
   const [canGoBack, setCanGoBack] = useState(false);
 
   const navItems =
@@ -44,6 +56,27 @@ export default function App() {
         ];
 
   useEffect(() => {
+    const registerPush = async () => {
+      try {
+        const { status: existingStatus } =
+          await Notifications.getPermissionsAsync();
+        let finalStatus = existingStatus;
+        if (existingStatus !== "granted") {
+          const { status } = await Notifications.requestPermissionsAsync();
+          finalStatus = status;
+        }
+        if (finalStatus === "granted" && Platform.OS === "android") {
+          await Notifications.setNotificationChannelAsync("default", {
+            name: "default",
+            importance: Notifications.AndroidImportance.MAX,
+          });
+        }
+      } catch (_) {}
+    };
+    registerPush();
+  }, []);
+
+  useEffect(() => {
     const onBackPress = () => {
       if (canGoBack && webRef.current) {
         webRef.current.goBack();
@@ -66,23 +99,67 @@ export default function App() {
     return "apps-outline";
   };
 
+  const handleShouldStartLoad = (request) => {
+    const url = request?.url || "";
+    if (
+      url.startsWith("tel:") ||
+      url.startsWith("mailto:") ||
+      url.startsWith("whatsapp:") ||
+      url.includes("wa.me/") ||
+      url.includes("https://whatsapp.com")
+    ) {
+      Linking.openURL(url).catch(() => {});
+      return false;
+    }
+    return true;
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
       <View style={styles.webWrap}>
-        <WebView
-          ref={webRef}
-          source={{ uri: currentUrl }}
-          onLoadStart={() => setLoading(true)}
-          onLoadEnd={() => setLoading(false)}
-          onNavigationStateChange={(navState) =>
-            setCanGoBack(navState.canGoBack)
-          }
-          javaScriptEnabled
-          domStorageEnabled
-          pullToRefreshEnabled
-        />
-        {loading && (
+        {hasError ? (
+          <View style={styles.offlineBox}>
+            <Ionicons name="cloud-offline-outline" size={56} color={primaryColor} />
+            <Text style={styles.offlineTitle}>Bağlantı Kurulamadı</Text>
+            <Text style={styles.offlineDesc}>
+              İnternet bağlantınızı kontrol edip tekrar deneyin.
+            </Text>
+            <TouchableOpacity
+              style={[styles.retryBtn, { backgroundColor: primaryColor }]}
+              onPress={() => {
+                setHasError(false);
+                setLoading(true);
+                webRef.current?.reload();
+              }}
+            >
+              <Text style={styles.retryText}>Tekrar Dene</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <WebView
+            ref={webRef}
+            source={{ uri: currentUrl }}
+            onLoadStart={() => {
+              setLoading(true);
+              setHasError(false);
+            }}
+            onLoadEnd={() => setLoading(false)}
+            onError={() => {
+              setLoading(false);
+              setHasError(true);
+            }}
+            onNavigationStateChange={(navState) =>
+              setCanGoBack(navState.canGoBack)
+            }
+            onShouldStartLoadWithRequest={handleShouldStartLoad}
+            javaScriptEnabled
+            domStorageEnabled
+            allowsBackForwardNavigationGestures
+            pullToRefreshEnabled
+          />
+        )}
+        {loading && !hasError && (
           <View style={styles.loader}>
             <ActivityIndicator size="large" color={primaryColor} />
           </View>
@@ -95,6 +172,7 @@ export default function App() {
             style={styles.tabItem}
             onPress={() => {
               setSelectedTab(idx);
+              setHasError(false);
               if (item.url) setCurrentUrl(item.url);
             }}
           >
@@ -126,6 +204,36 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: "rgba(15,23,42,0.4)",
+  },
+  offlineBox: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+    backgroundColor: "#0F172A",
+  },
+  offlineTitle: {
+    color: "#F8FAFC",
+    fontSize: 20,
+    fontWeight: "700",
+    marginTop: 16,
+  },
+  offlineDesc: {
+    color: "#94A3B8",
+    fontSize: 14,
+    textAlign: "center",
+    marginTop: 8,
+    marginBottom: 20,
+  },
+  retryBtn: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  retryText: {
+    color: "#0F172A",
+    fontWeight: "700",
+    fontSize: 15,
   },
   tabBar: {
     flexDirection: "row",
