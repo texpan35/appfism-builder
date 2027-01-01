@@ -105,3 +105,58 @@ workflows:
               curl -X POST "$CM_WEBHOOK_URL" -H "Content-Type: application/json" -d "{\"build\":{\"_id\":\"$CM_BUILD_ID\",\"status\":\"$BUILD_STATUS\",\"artefacts\":[{\"type\":\"ipa\",\"name\":\"${APP_NAME:-app}.ipa\",\"url\":\"${CM_ARTIFACT_LINKS:-}\",\"size\":$IPA_SIZE}],\"message\":\"Expo iOS Build $BUILD_STATUS\"}}" || true
             fi
 
+  ios-publish:
+    name: iOS Sign and Publish to App Store Connect
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      node: 22
+      xcode: "16.2"
+      cocoapods: default
+    scripts:
+      - name: Prepare Expo template and fetch store credentials
+        script: |
+          set -e
+          cd expo-template
+          node -e 'const fs=require("fs"),https=require("https"),dl=(u,d)=>new Promise(r=>{if(!u||!u.startsWith("http"))return r(!1);const f=fs.createWriteStream(d);https.get(u,s=>{if(s.statusCode>=300&&s.statusCode<400&&s.headers.location)return dl(s.headers.location,d).then(r);if(s.statusCode!==200)return r(!1);s.pipe(f);f.on("finish",()=>f.close(()=>r(!0)))}).on("error",()=>r(!1))});(async()=>{const u=process.env.SUPABASE_URL,k=process.env.SUPABASE_SERVICE_ROLE_KEY,b=process.env.BUILD_ID;let c={appName:process.env.APP_NAME||"AppFism App",packageName:process.env.BUNDLE_ID||"com.appfism.wrapper",websiteUrl:process.env.WEBSITE_URL||"https://appfism.com",primaryColor:process.env.PRIMARY_COLOR||"#3B82F6",accentColor:process.env.ACCENT_COLOR||"#8B5CF6",navigationStyle:"bottom-tabs",navItems:[],features:[]};if(u&&k&&b){const res=await fetch(u+"/rest/v1/app_builds?id=eq."+b+"&select=*",{headers:{apikey:k,Authorization:"Bearer "+k}});if(res.ok){const rows=await res.json();if(rows&&rows[0]){const row=rows[0],cfg=row.config||{};c={...c,...cfg,appName:row.app_name||c.appName,packageName:row.package_name||c.packageName,websiteUrl:row.website_url||c.websiteUrl};if(cfg.customIcon)await dl(cfg.customIcon,"assets/icon.png");if(cfg.customSplashScreen)await dl(cfg.customSplashScreen,"assets/splash.png");if(cfg.sourceArchiveUrl&&(cfg.sourceType==="html"||cfg.sourceType==="zip")){if(await dl(cfg.sourceArchiveUrl,"source_pkg")){if(cfg.sourceType==="html")c.inlineHtml=fs.readFileSync("source_pkg","utf8");else{try{require("child_process").execSync("mkdir -p source_dir && unzip -o source_pkg -d source_dir");require("./zip-handler")(c)}catch(e){}}}}if(cfg.storeKeyJson){const sk=typeof cfg.storeKeyJson==="string"?JSON.parse(cfg.storeKeyJson):cfg.storeKeyJson;fs.writeFileSync("../asc_key.p8",sk.private_key);fs.writeFileSync("../asc_meta.json",JSON.stringify({key_id:sk.key_id,issuer_id:sk.issuer_id}));}}}}fs.writeFileSync("runtime-config.json",JSON.stringify(c,null,2));})()'
+          npm install --legacy-peer-deps
+          npx expo install --fix
+
+      - name: Generate Native iOS Project and Setup Signing
+        script: |
+          set -e
+          cd expo-template
+          npx expo prebuild --platform ios --clean
+          cd ios
+          node -e 'const fs=require("fs");let p=fs.readFileSync("Podfile","utf8");const patch="installer.pods_project.targets.each do |t|\n  if t.name == \"fmt\"\n    t.build_configurations.each do |c|\n      c.build_settings[\"GCC_PREPROCESSOR_DEFINITIONS\"] ||= [\"$(inherited)\"]\n      c.build_settings[\"GCC_PREPROCESSOR_DEFINITIONS\"] << \"FMT_USE_CONSTEVAL=0\"\n    end\n  end\nend\n";p=p.replace(/post_install do \|installer\|/,"post_install do |installer|\n"+patch);fs.writeFileSync("Podfile",p);'
+          pod install --repo-update
+          keychain initialize
+          KEY_ID=$(node -e 'console.log(require("../../asc_meta.json").key_id)')
+          ISSUER_ID=$(node -e 'console.log(require("../../asc_meta.json").issuer_id)')
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create --issuer-id "$ISSUER_ID" --key-id "$KEY_ID" --private-key @file:../../asc_key.p8
+          keychain add-certificates
+          xcode-project use-profiles
+
+      - name: Build Signed IPA and Upload to App Store Connect
+        script: |
+          set -e
+          cd expo-template/ios
+          WS=$(ls -d *.xcworkspace | head -1)
+          SCH=$(basename "$WS" .xcworkspace)
+          xcode-project build-ipa --workspace "$WS" --scheme "$SCH"
+          IPA_FILE=$(find build/ios/ipa -name "*.ipa" -type f | head -1)
+          KEY_ID=$(node -e 'console.log(require("../../asc_meta.json").key_id)')
+          ISSUER_ID=$(node -e 'console.log(require("../../asc_meta.json").issuer_id)')
+          app-store-connect publish --path "$IPA_FILE" --issuer-id "$ISSUER_ID" --key-id "$KEY_ID" --private-key @file:../../asc_key.p8
+
+    publishing:
+      scripts:
+        - name: Wipe sensitive store key and notify webhook
+          script: |
+            node -e 'const u=process.env.SUPABASE_URL,k=process.env.SUPABASE_SERVICE_ROLE_KEY,b=process.env.BUILD_ID;(async()=>{if(!u||!k||!b)return;const h={apikey:k,Authorization:"Bearer "+k,"Content-Type":"application/json"};const r=await(await fetch(u+"/rest/v1/app_builds?id=eq."+b+"&select=config",{headers:h})).json();if(r&&r[0]&&r[0].config){const c={...r[0].config};delete c.storeKeyJson;await fetch(u+"/rest/v1/app_builds?id=eq."+b,{method:"PATCH",headers:h,body:JSON.stringify({config:c})});}})()'
+            if [ -n "$CM_WEBHOOK_URL" ]; then
+              BUILD_STATUS="finished"
+              [ "$CM_BUILD_STEP_STATUS" = "failure" ] && BUILD_STATUS="failed"
+              curl -X POST "$CM_WEBHOOK_URL" -H "Content-Type: application/json" -d "{\"build\":{\"_id\":\"$CM_BUILD_ID\",\"status\":\"$BUILD_STATUS\",\"artefacts\":[{\"type\":\"ipa\",\"name\":\"${APP_NAME:-app}.ipa\",\"url\":\"${CM_ARTIFACT_LINKS:-}\",\"size\":0}],\"message\":\"App Store Connect Publish $BUILD_STATUS\"}}" || true
+            fi
+
