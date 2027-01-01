@@ -46,10 +46,10 @@ workflows:
             };
 
             if (supabaseUrl && serviceKey && buildId) {
-              const res = await fetch(`${supabaseUrl}/rest/v1/app_builds?id=eq.${buildId}&select=*`, {
+              const res = await fetch(supabaseUrl + '/rest/v1/app_builds?id=eq.' + buildId + '&select=*', {
                 headers: {
                   apikey: serviceKey,
-                  Authorization: `Bearer ${serviceKey}`
+                  Authorization: 'Bearer ' + serviceKey
                 }
               });
               if (res.ok) {
@@ -197,10 +197,10 @@ workflows:
             };
 
             if (supabaseUrl && serviceKey && buildId) {
-              const res = await fetch(`${supabaseUrl}/rest/v1/app_builds?id=eq.${buildId}&select=*`, {
+              const res = await fetch(supabaseUrl + '/rest/v1/app_builds?id=eq.' + buildId + '&select=*', {
                 headers: {
                   apikey: serviceKey,
-                  Authorization: `Bearer ${serviceKey}`
+                  Authorization: 'Bearer ' + serviceKey
                 }
               });
               if (res.ok) {
