@@ -12,85 +12,88 @@ workflows:
           set -e
           cd expo-template
 
-          node -e "
-            const fs = require('fs');
-            const https = require('https');
+          node << 'EOF'
+          const fs = require('fs');
+          const https = require('https');
 
-            const downloadFile = (url, dest) => new Promise((resolve) => {
-              if (!url || !url.startsWith('http')) return resolve(false);
-              const file = fs.createWriteStream(dest);
-              https.get(url, (res) => {
-                if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-                  return downloadFile(res.headers.location, dest).then(resolve);
+          const downloadFile = (url, dest) => new Promise((resolve) => {
+            if (!url || !url.startsWith('http')) return resolve(false);
+            const file = fs.createWriteStream(dest);
+            https.get(url, (res) => {
+              if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                return downloadFile(res.headers.location, dest).then(resolve);
+              }
+              if (res.statusCode !== 200) return resolve(false);
+              res.pipe(file);
+              file.on('finish', () => file.close(() => resolve(true)));
+            }).on('error', () => resolve(false));
+          });
+
+          async function run() {
+            const supabaseUrl = process.env.SUPABASE_URL;
+            const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+            const buildId = process.env.BUILD_ID;
+
+            let buildConfig = {
+              appName: process.env.APP_NAME || 'AppFism App',
+              packageName: process.env.PACKAGE_NAME || 'com.appfism.wrapper',
+              websiteUrl: process.env.WEBSITE_URL || 'https://appfism.com',
+              primaryColor: process.env.PRIMARY_COLOR || '#3B82F6',
+              accentColor: process.env.ACCENT_COLOR || '#8B5CF6',
+              navigationStyle: 'bottom-tabs',
+              navItems: [],
+              features: []
+            };
+
+            if (supabaseUrl && serviceKey && buildId) {
+              const res = await fetch(`${supabaseUrl}/rest/v1/app_builds?id=eq.${buildId}&select=*`, {
+                headers: {
+                  apikey: serviceKey,
+                  Authorization: `Bearer ${serviceKey}`
                 }
-                if (res.statusCode !== 200) return resolve(false);
-                res.pipe(file);
-                file.on('finish', () => file.close(() => resolve(true)));
-              }).on('error', () => resolve(false));
-            });
-
-            async function run() {
-              const supabaseUrl = process.env.SUPABASE_URL;
-              const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-              const buildId = process.env.BUILD_ID;
-
-              let buildConfig = {
-                appName: process.env.APP_NAME || 'AppFism App',
-                packageName: process.env.PACKAGE_NAME || 'com.appfism.wrapper',
-                websiteUrl: process.env.WEBSITE_URL || 'https://appfism.com',
-                primaryColor: process.env.PRIMARY_COLOR || '#3B82F6',
-                accentColor: process.env.ACCENT_COLOR || '#8B5CF6',
-                navigationStyle: 'bottom-tabs',
-                navItems: [],
-                features: []
-              };
-
-              if (supabaseUrl && serviceKey && buildId) {
-                const res = await fetch(\`\${supabaseUrl}/rest/v1/app_builds?id=eq.\${buildId}&select=*\`, {
-                  headers: {
-                    apikey: serviceKey,
-                    Authorization: \`Bearer \${serviceKey}\`
-                  }
-                });
-                if (res.ok) {
-                  const rows = await res.json();
-                  if (rows && rows[0]) {
-                    const row = rows[0];
-                    const cfg = row.config || {};
-                    buildConfig = {
-                      ...buildConfig,
-                      ...cfg,
-                      appName: row.app_name || buildConfig.appName,
-                      packageName: row.package_name || buildConfig.packageName,
-                      websiteUrl: row.website_url || buildConfig.websiteUrl
-                    };
-                    if (cfg.customIcon) await downloadFile(cfg.customIcon, 'assets/icon.png');
-                    if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png');
-                    if (cfg.sourceArchiveUrl && (cfg.sourceType === 'html' || cfg.sourceType === 'zip')) {
-                      const ok = await downloadFile(cfg.sourceArchiveUrl, 'source_pkg');
-                      if (ok) {
-                        if (cfg.sourceType === 'html') {
-                          buildConfig.inlineHtml = fs.readFileSync('source_pkg', 'utf8');
-                        } else {
-                          try {
-                            require('child_process').execSync('mkdir -p source_dir && unzip -o source_pkg -d source_dir');
-                            require('./zip-handler')(buildConfig);
-                          } catch {}
+              });
+              if (res.ok) {
+                const rows = await res.json();
+                if (rows && rows[0]) {
+                  const row = rows[0];
+                  const cfg = row.config || {};
+                  buildConfig = {
+                    ...buildConfig,
+                    ...cfg,
+                    appName: row.app_name || buildConfig.appName,
+                    packageName: row.package_name || buildConfig.packageName,
+                    websiteUrl: row.website_url || buildConfig.websiteUrl
+                  };
+                  if (cfg.customIcon) await downloadFile(cfg.customIcon, 'assets/icon.png');
+                  if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png');
+                  if (cfg.sourceArchiveUrl && (cfg.sourceType === 'html' || cfg.sourceType === 'zip')) {
+                    const ok = await downloadFile(cfg.sourceArchiveUrl, 'source_pkg');
+                    if (ok) {
+                      if (cfg.sourceType === 'html') {
+                        buildConfig.inlineHtml = fs.readFileSync('source_pkg', 'utf8');
+                      } else {
+                        try {
+                          require('child_process').execSync('mkdir -p source_dir && unzip -o source_pkg -d source_dir');
+                          require('./zip-handler')(buildConfig);
+                        } catch (e) {
+                          console.error('Zip handler hatasi:', e);
                         }
                       }
                     }
-                    if (cfg.storePublish && cfg.storeKeyJson) {
-                      fs.writeFileSync('../store_key.json', cfg.storeKeyJson);
-                    }
+                  }
+                  if (cfg.storePublish && cfg.storeKeyJson) {
+                    fs.writeFileSync('../store_key.json', cfg.storeKeyJson);
                   }
                 }
               }
-
-              fs.writeFileSync('runtime-config.json', JSON.stringify(buildConfig, null, 2));
-              console.log('Runtime config hazirlandi:', JSON.stringify(buildConfig, null, 2));
             }
-            run();
-          "
+
+            fs.writeFileSync('runtime-config.json', JSON.stringify(buildConfig, null, 2));
+            console.log('Runtime config hazirlandi:', JSON.stringify(buildConfig, null, 2));
+          }
+          run();
+          EOF
+
           npm install --legacy-peer-deps
           npx expo install --fix
 
@@ -160,72 +163,79 @@ workflows:
           set -e
           cd expo-template
 
-          node -e "
-            const fs = require('fs');
-            const https = require('https');
+          node << 'EOF'
+          const fs = require('fs');
+          const https = require('https');
 
-            const downloadFile = (url, dest) => new Promise((resolve) => {
-              if (!url || !url.startsWith('http')) return resolve(false);
-              const file = fs.createWriteStream(dest);
-              https.get(url, (res) => {
-                if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-                  return downloadFile(res.headers.location, dest).then(resolve);
+          const downloadFile = (url, dest) => new Promise((resolve) => {
+            if (!url || !url.startsWith('http')) return resolve(false);
+            const file = fs.createWriteStream(dest);
+            https.get(url, (res) => {
+              if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                return downloadFile(res.headers.location, dest).then(resolve);
+              }
+              if (res.statusCode !== 200) return resolve(false);
+              res.pipe(file);
+              file.on('finish', () => file.close(() => resolve(true)));
+            }).on('error', () => resolve(false));
+          });
+
+          async function run() {
+            const supabaseUrl = process.env.SUPABASE_URL;
+            const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+            const buildId = process.env.BUILD_ID;
+
+            let buildConfig = {
+              appName: process.env.APP_NAME || 'AppFism App',
+              packageName: process.env.BUNDLE_ID || 'com.appfism.wrapper',
+              websiteUrl: process.env.WEBSITE_URL || 'https://appfism.com',
+              primaryColor: process.env.PRIMARY_COLOR || '#3B82F6',
+              accentColor: process.env.ACCENT_COLOR || '#8B5CF6',
+              navigationStyle: 'bottom-tabs',
+              navItems: [],
+              features: []
+            };
+
+            if (supabaseUrl && serviceKey && buildId) {
+              const res = await fetch(`${supabaseUrl}/rest/v1/app_builds?id=eq.${buildId}&select=*`, {
+                headers: {
+                  apikey: serviceKey,
+                  Authorization: `Bearer ${serviceKey}`
                 }
-                if (res.statusCode !== 200) return resolve(false);
-                res.pipe(file);
-                file.on('finish', () => file.close(() => resolve(true)));
-              }).on('error', () => resolve(false));
-            });
-
-            async function run() {
-              const supabaseUrl = process.env.SUPABASE_URL;
-              const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-              const buildId = process.env.BUILD_ID;
-
-              let buildConfig = {
-                appName: process.env.APP_NAME || 'AppFism App',
-                packageName: process.env.BUNDLE_ID || 'com.appfism.wrapper',
-                websiteUrl: process.env.WEBSITE_URL || 'https://appfism.com',
-                primaryColor: process.env.PRIMARY_COLOR || '#3B82F6',
-                accentColor: process.env.ACCENT_COLOR || '#8B5CF6',
-                navigationStyle: 'bottom-tabs',
-                navItems: [],
-                features: []
-              };
-
-              if (supabaseUrl && serviceKey && buildId) {
-                const res = await fetch(\`\${supabaseUrl}/rest/v1/app_builds?id=eq.\${buildId}&select=*\`, {
-                  headers: {
-                    apikey: serviceKey,
-                    Authorization: \`Bearer \${serviceKey}\`
-                  }
-                });
-                if (res.ok) {
-                  const rows = await res.json();
-                  if (rows && rows[0]) {
-                    const row = rows[0];
-                    const cfg = row.config || {};
-                    buildConfig = {
-                      ...buildConfig,
-                      ...cfg,
-                      appName: row.app_name || buildConfig.appName,
-                      packageName: row.package_name || buildConfig.packageName,
-                      websiteUrl: row.website_url || buildConfig.websiteUrl
-                    };
-                    if (cfg.customIcon) await downloadFile(cfg.customIcon, 'assets/icon.png');
-                    if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png');
-                    if (cfg.sourceArchiveUrl && (cfg.sourceType === 'html' || cfg.sourceType === 'zip')) {
-                      const ok = await downloadFile(cfg.sourceArchiveUrl, 'source_pkg');
-                      if (ok) {
-                        if (cfg.sourceType === 'html') {
-                          buildConfig.inlineHtml = fs.readFileSync('source_pkg', 'utf8');
-                        } else {
-                          try {
-                            require('child_process').execSync('mkdir -p source_dir && unzip -o source_pkg -d source_dir');
-                            require('./zip-handler')(buildConfig);
-                          } catch {}
+              });
+              if (res.ok) {
+                const rows = await res.json();
+                if (rows && rows[0]) {
+                  const row = rows[0];
+                  const cfg = row.config || {};
+                  buildConfig = {
+                    ...buildConfig,
+                    ...cfg,
+                    appName: row.app_name || buildConfig.appName,
+                    packageName: row.package_name || buildConfig.packageName,
+                    websiteUrl: row.website_url || buildConfig.websiteUrl
+                  };
+                  if (cfg.customIcon) await downloadFile(cfg.customIcon, 'assets/icon.png');
+                  if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png');
+                  if (cfg.sourceArchiveUrl && (cfg.sourceType === 'html' || cfg.sourceType === 'zip')) {
+                    const ok = await downloadFile(cfg.sourceArchiveUrl, 'source_pkg');
+                    if (ok) {
+                      if (cfg.sourceType === 'html') {
+                        buildConfig.inlineHtml = fs.readFileSync('source_pkg', 'utf8');
+                      } else {
+                        try {
+                          require('child_process').execSync('mkdir -p source_dir && unzip -o source_pkg -d source_dir');
+                          require('./zip-handler')(buildConfig);
+                        } catch (e) {
+                          console.error('Zip handler hatasi:', e);
                         }
                       }
                     }
-                    if (cfg.storePublish && cfg.storeKeyJson) {
-                      fs.writeFileSync('../store_key.json', cfg.storeKeyJson);
+                  }
+                  if (cfg.storePublish && cfg.storeKeyJson) {
+                    fs.writeFileSync('../store_key.json', cfg.storeKeyJson);
+                  }
+                }
+              }
+            }
+
