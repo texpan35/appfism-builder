@@ -11,89 +11,7 @@ workflows:
         script: |
           set -e
           cd expo-template
-
-          node << 'EOF'
-          const fs = require('fs');
-          const https = require('https');
-
-          const downloadFile = (url, dest) => new Promise((resolve) => {
-            if (!url || !url.startsWith('http')) return resolve(false);
-            const file = fs.createWriteStream(dest);
-            https.get(url, (res) => {
-              if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-                return downloadFile(res.headers.location, dest).then(resolve);
-              }
-              if (res.statusCode !== 200) return resolve(false);
-              res.pipe(file);
-              file.on('finish', () => file.close(() => resolve(true)));
-            }).on('error', () => resolve(false));
-          });
-
-          async function run() {
-            const supabaseUrl = process.env.SUPABASE_URL;
-            const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-            const buildId = process.env.BUILD_ID;
-
-            let buildConfig = {
-              appName: process.env.APP_NAME || 'AppFism App',
-              packageName: process.env.PACKAGE_NAME || 'com.appfism.wrapper',
-              websiteUrl: process.env.WEBSITE_URL || 'https://appfism.com',
-              primaryColor: process.env.PRIMARY_COLOR || '#3B82F6',
-              accentColor: process.env.ACCENT_COLOR || '#8B5CF6',
-              navigationStyle: 'bottom-tabs',
-              navItems: [],
-              features: []
-            };
-
-            if (supabaseUrl && serviceKey && buildId) {
-              const res = await fetch(supabaseUrl + '/rest/v1/app_builds?id=eq.' + buildId + '&select=*', {
-                headers: {
-                  apikey: serviceKey,
-                  Authorization: 'Bearer ' + serviceKey
-                }
-              });
-              if (res.ok) {
-                const rows = await res.json();
-                if (rows && rows[0]) {
-                  const row = rows[0];
-                  const cfg = row.config || {};
-                  buildConfig = {
-                    ...buildConfig,
-                    ...cfg,
-                    appName: row.app_name || buildConfig.appName,
-                    packageName: row.package_name || buildConfig.packageName,
-                    websiteUrl: row.website_url || buildConfig.websiteUrl
-                  };
-                  if (cfg.customIcon) await downloadFile(cfg.customIcon, 'assets/icon.png');
-                  if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png');
-                  if (cfg.sourceArchiveUrl && (cfg.sourceType === 'html' || cfg.sourceType === 'zip')) {
-                    const ok = await downloadFile(cfg.sourceArchiveUrl, 'source_pkg');
-                    if (ok) {
-                      if (cfg.sourceType === 'html') {
-                        buildConfig.inlineHtml = fs.readFileSync('source_pkg', 'utf8');
-                      } else {
-                        try {
-                          require('child_process').execSync('mkdir -p source_dir && unzip -o source_pkg -d source_dir');
-                          require('./zip-handler')(buildConfig);
-                        } catch (e) {
-                          console.error('Zip handler hatasi:', e);
-                        }
-                      }
-                    }
-                  }
-                  if (cfg.storePublish && cfg.storeKeyJson) {
-                    fs.writeFileSync('../store_key.json', cfg.storeKeyJson);
-                  }
-                }
-              }
-            }
-
-            fs.writeFileSync('runtime-config.json', JSON.stringify(buildConfig, null, 2));
-            console.log('Runtime config hazirlandi:', JSON.stringify(buildConfig, null, 2));
-          }
-          run();
-          EOF
-
+          node -e 'const fs=require("fs"),https=require("https"),dl=(u,d)=>new Promise(r=>{if(!u||!u.startsWith("http"))return r(!1);const f=fs.createWriteStream(d);https.get(u,s=>{if(s.statusCode>=300&&s.statusCode<400&&s.headers.location)return dl(s.headers.location,d).then(r);if(s.statusCode!==200)return r(!1);s.pipe(f);f.on("finish",()=>f.close(()=>r(!0)))}).on("error",()=>r(!1))});(async()=>{const u=process.env.SUPABASE_URL,k=process.env.SUPABASE_SERVICE_ROLE_KEY,b=process.env.BUILD_ID;let c={appName:process.env.APP_NAME||"AppFism App",packageName:process.env.PACKAGE_NAME||"com.appfism.wrapper",websiteUrl:process.env.WEBSITE_URL||"https://appfism.com",primaryColor:process.env.PRIMARY_COLOR||"#3B82F6",accentColor:process.env.ACCENT_COLOR||"#8B5CF6",navigationStyle:"bottom-tabs",navItems:[],features:[]};if(u&&k&&b){const res=await fetch(u+"/rest/v1/app_builds?id=eq."+b+"&select=*",{headers:{apikey:k,Authorization:"Bearer "+k}});if(res.ok){const rows=await res.json();if(rows&&rows[0]){const row=rows[0],cfg=row.config||{};c={...c,...cfg,appName:row.app_name||c.appName,packageName:row.package_name||c.packageName,websiteUrl:row.website_url||c.websiteUrl};if(cfg.customIcon)await dl(cfg.customIcon,"assets/icon.png");if(cfg.customSplashScreen)await dl(cfg.customSplashScreen,"assets/splash.png");if(cfg.sourceArchiveUrl&&(cfg.sourceType==="html"||cfg.sourceType==="zip")){if(await dl(cfg.sourceArchiveUrl,"source_pkg")){if(cfg.sourceType==="html")c.inlineHtml=fs.readFileSync("source_pkg","utf8");else{try{require("child_process").execSync("mkdir -p source_dir && unzip -o source_pkg -d source_dir");require("./zip-handler")(c)}catch(e){}}}}if(cfg.storePublish&&cfg.storeKeyJson)fs.writeFileSync("../store_key.json",cfg.storeKeyJson)}}}fs.writeFileSync("runtime-config.json",JSON.stringify(c,null,2));console.log("Config hazir")})()'
           npm install --legacy-peer-deps
           npx expo install --fix
 
@@ -122,31 +40,11 @@ workflows:
           script: |
             if [ -n "$CM_WEBHOOK_URL" ]; then
               BUILD_STATUS="finished"
-              if [ "$CM_BUILD_STEP_STATUS" = "failure" ]; then
-                BUILD_STATUS="failed"
-              fi
-
+              [ "$CM_BUILD_STEP_STATUS" = "failure" ] && BUILD_STATUS="failed"
               APK_PATH=$(find expo-template/android/app/build/outputs -name "*.apk" -type f | head -1)
               APK_SIZE=0
-              if [ -n "$APK_PATH" ]; then
-                APK_SIZE=$(stat -f%z "$APK_PATH" 2>/dev/null || stat --printf="%s" "$APK_PATH" 2>/dev/null || echo 0)
-              fi
-
-              curl -X POST "$CM_WEBHOOK_URL" \
-                -H "Content-Type: application/json" \
-                -d "{
-                  \"build\": {
-                    \"_id\": \"$CM_BUILD_ID\",
-                    \"status\": \"$BUILD_STATUS\",
-                    \"artefacts\": [{
-                      \"type\": \"apk\",
-                      \"name\": \"$APP_NAME.apk\",
-                      \"url\": \"${CM_ARTIFACT_LINKS:-}\",
-                      \"size\": $APK_SIZE
-                    }],
-                    \"message\": \"Expo Android Build $BUILD_STATUS for $APP_NAME\"
-                  }
-                }" || echo "Webhook notification failed (non-fatal)"
+              [ -n "$APK_PATH" ] && APK_SIZE=$(stat -f%z "$APK_PATH" 2>/dev/null || stat --printf="%s" "$APK_PATH" 2>/dev/null || echo 0)
+              curl -X POST "$CM_WEBHOOK_URL" -H "Content-Type: application/json" -d "{\"build\":{\"_id\":\"$CM_BUILD_ID\",\"status\":\"$BUILD_STATUS\",\"artefacts\":[{\"type\":\"apk\",\"name\":\"$APP_NAME.apk\",\"url\":\"${CM_ARTIFACT_LINKS:-}\",\"size\":$APK_SIZE}],\"message\":\"Expo Android Build $BUILD_STATUS\"}}" || true
             fi
 
   ios-build:
@@ -162,80 +60,48 @@ workflows:
         script: |
           set -e
           cd expo-template
+          node -e 'const fs=require("fs"),https=require("https"),dl=(u,d)=>new Promise(r=>{if(!u||!u.startsWith("http"))return r(!1);const f=fs.createWriteStream(d);https.get(u,s=>{if(s.statusCode>=300&&s.statusCode<400&&s.headers.location)return dl(s.headers.location,d).then(r);if(s.statusCode!==200)return r(!1);s.pipe(f);f.on("finish",()=>f.close(()=>r(!0)))}).on("error",()=>r(!1))});(async()=>{const u=process.env.SUPABASE_URL,k=process.env.SUPABASE_SERVICE_ROLE_KEY,b=process.env.BUILD_ID;let c={appName:process.env.APP_NAME||"AppFism App",packageName:process.env.BUNDLE_ID||"com.appfism.wrapper",websiteUrl:process.env.WEBSITE_URL||"https://appfism.com",primaryColor:process.env.PRIMARY_COLOR||"#3B82F6",accentColor:process.env.ACCENT_COLOR||"#8B5CF6",navigationStyle:"bottom-tabs",navItems:[],features:[]};if(u&&k&&b){const res=await fetch(u+"/rest/v1/app_builds?id=eq."+b+"&select=*",{headers:{apikey:k,Authorization:"Bearer "+k}});if(res.ok){const rows=await res.json();if(rows&&rows[0]){const row=rows[0],cfg=row.config||{};c={...c,...cfg,appName:row.app_name||c.appName,packageName:row.package_name||c.packageName,websiteUrl:row.website_url||c.websiteUrl};if(cfg.customIcon)await dl(cfg.customIcon,"assets/icon.png");if(cfg.customSplashScreen)await dl(cfg.customSplashScreen,"assets/splash.png");if(cfg.sourceArchiveUrl&&(cfg.sourceType==="html"||cfg.sourceType==="zip")){if(await dl(cfg.sourceArchiveUrl,"source_pkg")){if(cfg.sourceType==="html")c.inlineHtml=fs.readFileSync("source_pkg","utf8");else{try{require("child_process").execSync("mkdir -p source_dir && unzip -o source_pkg -d source_dir");require("./zip-handler")(c)}catch(e){}}}}if(cfg.storePublish&&cfg.storeKeyJson)fs.writeFileSync("../store_key.json",cfg.storeKeyJson)}}}fs.writeFileSync("runtime-config.json",JSON.stringify(c,null,2));console.log("Config hazir")})()'
+          npm install --legacy-peer-deps
+          npx expo install --fix
 
-          node << 'EOF'
-          const fs = require('fs');
-          const https = require('https');
+      - name: Generate Native iOS Project (Expo Prebuild)
+        script: |
+          set -e
+          cd expo-template
+          npx expo prebuild --platform ios --clean
+          cd ios
+          node -e 'const fs=require("fs");let p=fs.readFileSync("Podfile","utf8");const patch="installer.pods_project.targets.each do |t|\n  if t.name == \"fmt\"\n    t.build_configurations.each do |c|\n      c.build_settings[\"GCC_PREPROCESSOR_DEFINITIONS\"] ||= [\"$(inherited)\"]\n      c.build_settings[\"GCC_PREPROCESSOR_DEFINITIONS\"] << \"FMT_USE_CONSTEVAL=0\"\n    end\n  end\nend\n";p=p.replace(/post_install do \|installer\|/,"post_install do |installer|\n"+patch);fs.writeFileSync("Podfile",p);'
+          pod install --repo-update
 
-          const downloadFile = (url, dest) => new Promise((resolve) => {
-            if (!url || !url.startsWith('http')) return resolve(false);
-            const file = fs.createWriteStream(dest);
-            https.get(url, (res) => {
-              if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-                return downloadFile(res.headers.location, dest).then(resolve);
-              }
-              if (res.statusCode !== 200) return resolve(false);
-              res.pipe(file);
-              file.on('finish', () => file.close(() => resolve(true)));
-            }).on('error', () => resolve(false));
-          });
+      - name: Archive Unsigned iOS App and Package IPA
+        script: |
+          set -e
+          cd expo-template/ios
+          WS=$(ls -d *.xcworkspace | head -1)
+          SCH=$(basename "$WS" .xcworkspace)
+          xcodebuild -workspace "$WS" -scheme "$SCH" -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          mkdir -p "$CM_BUILD_DIR/build/ios/ipa/Payload"
+          APP_DIR=$(find build/Build/Products/Release-iphoneos -name "*.app" -maxdepth 1 | head -1)
+          [ -z "$APP_DIR" ] && echo "HATA: .app olusmadi" && exit 1
+          cp -R "$APP_DIR" "$CM_BUILD_DIR/build/ios/ipa/Payload/"
+          cd "$CM_BUILD_DIR/build/ios/ipa"
+          zip -r app.ipa Payload
+          rm -rf Payload
+          ls -lh "$CM_BUILD_DIR/build/ios/ipa/app.ipa"
 
-          async function run() {
-            const supabaseUrl = process.env.SUPABASE_URL;
-            const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-            const buildId = process.env.BUILD_ID;
+    artifacts:
+      - build/ios/ipa/*.ipa
 
-            let buildConfig = {
-              appName: process.env.APP_NAME || 'AppFism App',
-              packageName: process.env.BUNDLE_ID || 'com.appfism.wrapper',
-              websiteUrl: process.env.WEBSITE_URL || 'https://appfism.com',
-              primaryColor: process.env.PRIMARY_COLOR || '#3B82F6',
-              accentColor: process.env.ACCENT_COLOR || '#8B5CF6',
-              navigationStyle: 'bottom-tabs',
-              navItems: [],
-              features: []
-            };
-
-            if (supabaseUrl && serviceKey && buildId) {
-              const res = await fetch(supabaseUrl + '/rest/v1/app_builds?id=eq.' + buildId + '&select=*', {
-                headers: {
-                  apikey: serviceKey,
-                  Authorization: 'Bearer ' + serviceKey
-                }
-              });
-              if (res.ok) {
-                const rows = await res.json();
-                if (rows && rows[0]) {
-                  const row = rows[0];
-                  const cfg = row.config || {};
-                  buildConfig = {
-                    ...buildConfig,
-                    ...cfg,
-                    appName: row.app_name || buildConfig.appName,
-                    packageName: row.package_name || buildConfig.packageName,
-                    websiteUrl: row.website_url || buildConfig.websiteUrl
-                  };
-                  if (cfg.customIcon) await downloadFile(cfg.customIcon, 'assets/icon.png');
-                  if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png');
-                  if (cfg.sourceArchiveUrl && (cfg.sourceType === 'html' || cfg.sourceType === 'zip')) {
-                    const ok = await downloadFile(cfg.sourceArchiveUrl, 'source_pkg');
-                    if (ok) {
-                      if (cfg.sourceType === 'html') {
-                        buildConfig.inlineHtml = fs.readFileSync('source_pkg', 'utf8');
-                      } else {
-                        try {
-                          require('child_process').execSync('mkdir -p source_dir && unzip -o source_pkg -d source_dir');
-                          require('./zip-handler')(buildConfig);
-                        } catch (e) {
-                          console.error('Zip handler hatasi:', e);
-                        }
-                      }
-                    }
-                  }
-                  if (cfg.storePublish && cfg.storeKeyJson) {
-                    fs.writeFileSync('../store_key.json', cfg.storeKeyJson);
-                  }
-                }
-              }
-            }
+    publishing:
+      scripts:
+        - name: Notify webhook on completion
+          script: |
+            if [ -n "$CM_WEBHOOK_URL" ]; then
+              BUILD_STATUS="finished"
+              [ "$CM_BUILD_STEP_STATUS" = "failure" ] && BUILD_STATUS="failed"
+              IPA_PATH=$(find build/ios/ipa -name "*.ipa" -type f | head -1)
+              IPA_SIZE=0
+              [ -n "$IPA_PATH" ] && IPA_SIZE=$(stat -f%z "$IPA_PATH" 2>/dev/null || stat --printf="%s" "$IPA_PATH" 2>/dev/null || echo 0)
+              curl -X POST "$CM_WEBHOOK_URL" -H "Content-Type: application/json" -d "{\"build\":{\"_id\":\"$CM_BUILD_ID\",\"status\":\"$BUILD_STATUS\",\"artefacts\":[{\"type\":\"ipa\",\"name\":\"${APP_NAME:-app}.ipa\",\"url\":\"${CM_ARTIFACT_LINKS:-}\",\"size\":$IPA_SIZE}],\"message\":\"Expo iOS Build $BUILD_STATUS\"}}" || true
+            fi
 
