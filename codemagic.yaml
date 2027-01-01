@@ -84,13 +84,28 @@ workflows:
           APP_DIR=$(find build/Build/Products/Release-iphoneos -name "*.app" -maxdepth 1 | head -1)
           [ -z "$APP_DIR" ] && echo "HATA: .app olusmadi" && exit 1
           cp -R "$APP_DIR" "$CM_BUILD_DIR/build/ios/ipa/Payload/"
-          cd "$CM_BUILD_DIR/build/ios/ipa"
+                    cd "$CM_BUILD_DIR/build/ios/ipa"
           zip -r app.ipa Payload
           rm -rf Payload
           ls -lh "$CM_BUILD_DIR/build/ios/ipa/app.ipa"
 
+      - name: Build Simulator App for Live Test
+        script: |
+          set -e
+          cd expo-template/ios
+          WS=$(ls -d *.xcworkspace | head -1)
+          SCH=$(basename "$WS" .xcworkspace)
+          xcodebuild -workspace "$WS" -scheme "$SCH" -configuration Release -sdk iphonesimulator -arch arm64 -derivedDataPath build_sim CODE_SIGNING_ALLOWED=NO
+          SIM_APP=$(find build_sim/Build/Products/Release-iphonesimulator -name "*.app" -maxdepth 1 | head -1)
+          if [ -n "$SIM_APP" ]; then
+            cd "$(dirname "$SIM_APP")"
+            zip -r "$CM_BUILD_DIR/build/ios/ipa/simulator.zip" "$(basename "$SIM_APP")"
+          fi
+
     artifacts:
       - build/ios/ipa/*.ipa
+      - build/ios/ipa/*.zip
+
 
     publishing:
       scripts:
