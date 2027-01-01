@@ -24,6 +24,22 @@ Notifications.setNotificationHandler({
   }),
 });
 
+const INJECTED_VIEWPORT_FIX = `
+  (function() {
+    var meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'viewport';
+      document.head.appendChild(meta);
+    }
+    meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
+    var style = document.createElement('style');
+    style.innerHTML = 'html, body { max-width: 100vw !important; overflow-x: hidden !important; box-sizing: border-box !important; } * { max-width: 100vw; box-sizing: border-box; }';
+    document.head.appendChild(style);
+  })();
+  true;
+`;
+
 export default function App() {
   const webRef = useRef(null);
   const [selectedTab, setSelectedTab] = useState(0);
@@ -33,6 +49,8 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [canGoBack, setCanGoBack] = useState(false);
+
+  const showTabBar = config.navigationStyle !== "none";
 
   const navItems =
     Array.isArray(config.navItems) && config.navItems.length > 0
@@ -140,6 +158,10 @@ export default function App() {
           <WebView
             ref={webRef}
             source={{ uri: currentUrl }}
+            injectedJavaScript={INJECTED_VIEWPORT_FIX}
+            scalesPageToFit={false}
+            bounces={false}
+            showsHorizontalScrollIndicator={false}
             onLoadStart={() => {
               setLoading(true);
               setHasError(false);
@@ -165,33 +187,35 @@ export default function App() {
           </View>
         )}
       </View>
-      <View style={styles.tabBar}>
-        {navItems.map((item, idx) => (
-          <TouchableOpacity
-            key={idx}
-            style={styles.tabItem}
-            onPress={() => {
-              setSelectedTab(idx);
-              setHasError(false);
-              if (item.url) setCurrentUrl(item.url);
-            }}
-          >
-            <Ionicons
-              name={getIconName(item.icon)}
-              size={22}
-              color={selectedTab === idx ? primaryColor : "#94A3B8"}
-            />
-            <Text
-              style={[
-                styles.tabLabel,
-                { color: selectedTab === idx ? primaryColor : "#94A3B8" },
-              ]}
+      {showTabBar && (
+        <View style={styles.tabBar}>
+          {navItems.map((item, idx) => (
+            <TouchableOpacity
+              key={idx}
+              style={styles.tabItem}
+              onPress={() => {
+                setSelectedTab(idx);
+                setHasError(false);
+                if (item.url) setCurrentUrl(item.url);
+              }}
             >
-              {item.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+              <Ionicons
+                name={getIconName(item.icon)}
+                size={22}
+                color={selectedTab === idx ? primaryColor : "#94A3B8"}
+              />
+              <Text
+                style={[
+                  styles.tabLabel,
+                  { color: selectedTab === idx ? primaryColor : "#94A3B8" },
+                ]}
+              >
+                {item.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
     </SafeAreaView>
   );
 }
