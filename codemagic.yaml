@@ -9,6 +9,7 @@ workflows:
     scripts:
       - name: Prepare Expo template and fetch build config from Supabase
         script: |
+          set -e
           cd expo-template
 
           node -e "
@@ -64,7 +65,23 @@ workflows:
                       websiteUrl: row.website_url || buildConfig.websiteUrl
                     };
                     if (cfg.customIcon) await downloadFile(cfg.customIcon, 'assets/icon.png');
-                    if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png'); if (cfg.sourceArchiveUrl && (cfg.sourceType === 'html' || cfg.sourceType === 'zip')) { const ok = await downloadFile(cfg.sourceArchiveUrl, 'source_pkg'); if (ok) { if (cfg.sourceType === 'html') { buildConfig.inlineHtml = fs.readFileSync('source_pkg', 'utf8'); } else { try { require('child_process').execSync('mkdir -p source_dir && unzip -o source_pkg -d source_dir'); require('./zip-handler')(buildConfig); } catch {} } } } if (cfg.storePublish && cfg.storeKeyJson) { fs.writeFileSync('../store_key.json', cfg.storeKeyJson); }
+                    if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png');
+                    if (cfg.sourceArchiveUrl && (cfg.sourceType === 'html' || cfg.sourceType === 'zip')) {
+                      const ok = await downloadFile(cfg.sourceArchiveUrl, 'source_pkg');
+                      if (ok) {
+                        if (cfg.sourceType === 'html') {
+                          buildConfig.inlineHtml = fs.readFileSync('source_pkg', 'utf8');
+                        } else {
+                          try {
+                            require('child_process').execSync('mkdir -p source_dir && unzip -o source_pkg -d source_dir');
+                            require('./zip-handler')(buildConfig);
+                          } catch {}
+                        }
+                      }
+                    }
+                    if (cfg.storePublish && cfg.storeKeyJson) {
+                      fs.writeFileSync('../store_key.json', cfg.storeKeyJson);
+                    }
                   }
                 }
               }
@@ -79,11 +96,13 @@ workflows:
 
       - name: Generate Native Android Project (Expo Prebuild)
         script: |
+          set -e
           cd expo-template
           npx expo prebuild --platform android --clean
 
       - name: Build Android APK / AAB
         script: |
+          set -e
           export JAVA_HOME=$(/usr/libexec/java_home -v 21 2>/dev/null || echo "$JAVA_HOME")
           export PATH="$JAVA_HOME/bin:$PATH"
           cd expo-template/android
@@ -133,13 +152,14 @@ workflows:
     max_build_duration: 45
     environment:
       node: 22
-      xcode: latest
+      xcode: "16.2"
       cocoapods: default
     scripts:
       - name: Prepare Expo template and fetch build config from Supabase
         script: |
+          set -e
           cd expo-template
-          
+
           node -e "
             const fs = require('fs');
             const https = require('https');
@@ -193,59 +213,19 @@ workflows:
                       websiteUrl: row.website_url || buildConfig.websiteUrl
                     };
                     if (cfg.customIcon) await downloadFile(cfg.customIcon, 'assets/icon.png');
-                    if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png'); if (cfg.sourceArchiveUrl && (cfg.sourceType === 'html' || cfg.sourceType === 'zip')) { const ok = await downloadFile(cfg.sourceArchiveUrl, 'source_pkg'); if (ok) { if (cfg.sourceType === 'html') { buildConfig.inlineHtml = fs.readFileSync('source_pkg', 'utf8'); } else { try { require('child_process').execSync('mkdir -p source_dir && unzip -o source_pkg -d source_dir'); require('./zip-handler')(buildConfig); } catch {} } } } if (cfg.storePublish && cfg.storeKeyJson) { fs.writeFileSync('../store_key.json', cfg.storeKeyJson); }
-                  }
-                }
-              }
-
-              fs.writeFileSync('runtime-config.json', JSON.stringify(buildConfig, null, 2));
-            }
-            run();
-          "
-
-          npm install --legacy-peer-deps
-          npx expo install --fix
-
-      - name: Generate Native iOS Project (Expo Prebuild)
-        script: |
-          cd expo-template
-          npx expo prebuild --platform ios --clean
-          cd ios
-          pod install --repo-update
-
-      - name: Archive Unsigned iOS App and Package IPA
-        script: |
-          cd expo-template/ios
-          WS=$(ls -d *.xcworkspace | head -1)
-          SCH=$(basename "$WS" .xcworkspace)
-          xcodebuild -workspace "$WS" -scheme "$SCH" -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
-          APP_DIR=$(find build/Build/Products/Release-iphoneos -name "*.app" -maxdepth 1 | head -1)
-          mkdir -p "$CM_BUILD_DIR/build/ios/ipa/Payload"
-          cp -R "$APP_DIR" "$CM_BUILD_DIR/build/ios/ipa/Payload/"
-          cd "$CM_BUILD_DIR/build/ios/ipa"
-          zip -qry "app.ipa" Payload
-          rm -rf Payload
-    artifacts:
-      - build/ios/ipa/*.ipa
-
-    publishing:
-      scripts:
-        - name: Notify webhook on completion
-          script: |
-            if [ -n "$CM_WEBHOOK_URL" ]; then
-              BUILD_STATUS="finished"
-              if [ "$CM_BUILD_STEP_STATUS" = "failure" ]; then
-                BUILD_STATUS="failed"
-              fi
-
-              IPA_PATH=$(find build/ios/ipa -name "*.ipa" -type f | head -1)
-              IPA_SIZE=0
-              if [ -n "$IPA_PATH" ]; then
-
-                IPA_SIZE=$(stat -f%z "$IPA_PATH" 2>/dev/null || stat --printf="%s" "$IPA_PATH" 2>/dev/null || echo 0)
-              fi
-
-              curl -X POST "$CM_WEBHOOK_URL" \
-                -H "Content-Type: application/json" \
-                -d "{"build":{"_id":"$CM_BUILD_ID","status":"$BUILD_STATUS","artefacts":[{"type":"ipa","name":"$APP_NAME.ipa","url":"${CM_ARTIFACT_LINKS:-}","size":$IPA_SIZE}],"message":"Expo iOS Build $BUILD_STATUS for $APP_NAME"}}" || echo "Webhook notification failed (non-fatal)"
-            fi
+                    if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png');
+                    if (cfg.sourceArchiveUrl && (cfg.sourceType === 'html' || cfg.sourceType === 'zip')) {
+                      const ok = await downloadFile(cfg.sourceArchiveUrl, 'source_pkg');
+                      if (ok) {
+                        if (cfg.sourceType === 'html') {
+                          buildConfig.inlineHtml = fs.readFileSync('source_pkg', 'utf8');
+                        } else {
+                          try {
+                            require('child_process').execSync('mkdir -p source_dir && unzip -o source_pkg -d source_dir');
+                            require('./zip-handler')(buildConfig);
+                          } catch {}
+                        }
+                      }
+                    }
+                    if (cfg.storePublish && cfg.storeKeyJson) {
+                      fs.writeFileSync('../store_key.json', cfg.storeKeyJson);
