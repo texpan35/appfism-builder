@@ -215,28 +215,12 @@ workflows:
       - name: Archive Unsigned iOS App and Package IPA
         script: |
           cd expo-template/ios
-          WORKSPACE_FILE="$(basename "$(find . -maxdepth 1 -name '*.xcworkspace' | head -1)")"
-          SCHEME_NAME="${WORKSPACE_FILE%.xcworkspace}"
-
-          xcodebuild \
-            -workspace "$WORKSPACE_FILE" \
-            -scheme "$SCHEME_NAME" \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            DEVELOPMENT_TEAM="" \
-            -archivePath "$CM_BUILD_DIR/build/ios/App.xcarchive" \
-            archive
-
-          mkdir -p "$CM_BUILD_DIR/build/ios/ipa"
-          cd "$CM_BUILD_DIR/build/ios/App.xcarchive/Products/Applications"
-          mkdir -p Payload
-          cp -r *.app Payload/
-          zip -r "$CM_BUILD_DIR/build/ios/ipa/$APP_NAME.ipa" Payload
-
+          WS=$(ls -d *.xcworkspace | head -1)
+          SCH=$(basename "$WS" .xcworkspace)
+          xcodebuild -workspace "$WS" -scheme "$SCH" -configuration Release -sdk iphonesimulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          mkdir -p ../../builds
+          APP_DIR=$(find build/Build/Products/Release-iphonesimulator -name "*.app" -maxdepth 1 | head -1)
+          cd "$(dirname "$APP_DIR")" && zip -r "$CM_BUILD_DIR/builds/app-ios-simulator.zip" "$(basename "$APP_DIR")"
     artifacts:
       - build/ios/ipa/*.ipa
 
