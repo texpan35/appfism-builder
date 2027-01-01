@@ -10,8 +10,6 @@ workflows:
       - name: Prepare Expo template and fetch build config from Supabase
         script: |
           cd expo-template
-          npm install --legacy-peer-deps
-          npx expo install --fix
 
           node -e "
             const fs = require('fs');
@@ -66,7 +64,7 @@ workflows:
                       websiteUrl: row.website_url || buildConfig.websiteUrl
                     };
                     if (cfg.customIcon) await downloadFile(cfg.customIcon, 'assets/icon.png');
-                    if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png'); if (cfg.sourceArchiveUrl && (cfg.sourceType === 'html' || cfg.sourceType === 'zip')) { const ok = await downloadFile(cfg.sourceArchiveUrl, 'source_pkg'); if (ok) { if (cfg.sourceType === 'html') { buildConfig.inlineHtml = fs.readFileSync('source_pkg', 'utf8'); } else { try { require('child_process').execSync('mkdir -p source_dir && unzip -o source_pkg -d source_dir'); const idx = require('child_process').execSync('find source_dir -name index.html | head -1').toString().trim(); if (idx) buildConfig.inlineHtml = fs.readFileSync(idx, 'utf8'); } catch {} } } } if (cfg.storePublish && cfg.storeKeyJson) { fs.writeFileSync('../store_key.json', cfg.storeKeyJson); }
+                    if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png'); if (cfg.sourceArchiveUrl && (cfg.sourceType === 'html' || cfg.sourceType === 'zip')) { const ok = await downloadFile(cfg.sourceArchiveUrl, 'source_pkg'); if (ok) { if (cfg.sourceType === 'html') { buildConfig.inlineHtml = fs.readFileSync('source_pkg', 'utf8'); } else { try { require('child_process').execSync('mkdir -p source_dir && unzip -o source_pkg -d source_dir'); require('./zip-handler')(buildConfig); } catch {} } } } if (cfg.storePublish && cfg.storeKeyJson) { fs.writeFileSync('../store_key.json', cfg.storeKeyJson); }
                   }
                 }
               }
@@ -76,6 +74,8 @@ workflows:
             }
             run();
           "
+          npm install --legacy-peer-deps
+          npx expo install --fix
 
       - name: Generate Native Android Project (Expo Prebuild)
         script: |
@@ -195,7 +195,7 @@ workflows:
                       websiteUrl: row.website_url || buildConfig.websiteUrl
                     };
                     if (cfg.customIcon) await downloadFile(cfg.customIcon, 'assets/icon.png');
-                    if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png'); if (cfg.sourceArchiveUrl && (cfg.sourceType === 'html' || cfg.sourceType === 'zip')) { const ok = await downloadFile(cfg.sourceArchiveUrl, 'source_pkg'); if (ok) { if (cfg.sourceType === 'html') { buildConfig.inlineHtml = fs.readFileSync('source_pkg', 'utf8'); } else { try { require('child_process').execSync('mkdir -p source_dir && unzip -o source_pkg -d source_dir'); const idx = require('child_process').execSync('find source_dir -name index.html | head -1').toString().trim(); if (idx) buildConfig.inlineHtml = fs.readFileSync(idx, 'utf8'); } catch {} } } } if (cfg.storePublish && cfg.storeKeyJson) { fs.writeFileSync('../store_key.json', cfg.storeKeyJson); }
+                    if (cfg.customSplashScreen) await downloadFile(cfg.customSplashScreen, 'assets/splash.png'); if (cfg.sourceArchiveUrl && (cfg.sourceType === 'html' || cfg.sourceType === 'zip')) { const ok = await downloadFile(cfg.sourceArchiveUrl, 'source_pkg'); if (ok) { if (cfg.sourceType === 'html') { buildConfig.inlineHtml = fs.readFileSync('source_pkg', 'utf8'); } else { try { require('child_process').execSync('mkdir -p source_dir && unzip -o source_pkg -d source_dir'); require('./zip-handler')(buildConfig); } catch {} } } } if (cfg.storePublish && cfg.storeKeyJson) { fs.writeFileSync('../store_key.json', cfg.storeKeyJson); }
                   }
                 }
               }
