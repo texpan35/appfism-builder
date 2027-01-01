@@ -139,9 +139,7 @@ workflows:
       - name: Prepare Expo template and fetch build config from Supabase
         script: |
           cd expo-template
-          npm install --legacy-peer-deps
-          npx expo install --fix
-
+          
           node -e "
             const fs = require('fs');
             const https = require('https');
@@ -205,6 +203,9 @@ workflows:
             run();
           "
 
+          npm install --legacy-peer-deps
+          npx expo install --fix
+
       - name: Generate Native iOS Project (Expo Prebuild)
         script: |
           cd expo-template
@@ -217,10 +218,13 @@ workflows:
           cd expo-template/ios
           WS=$(ls -d *.xcworkspace | head -1)
           SCH=$(basename "$WS" .xcworkspace)
-          xcodebuild -workspace "$WS" -scheme "$SCH" -configuration Release -sdk iphonesimulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO
-          mkdir -p ../../builds
-          APP_DIR=$(find build/Build/Products/Release-iphonesimulator -name "*.app" -maxdepth 1 | head -1)
-          cd "$(dirname "$APP_DIR")" && zip -r "$CM_BUILD_DIR/builds/app-ios-simulator.zip" "$(basename "$APP_DIR")"
+          xcodebuild -workspace "$WS" -scheme "$SCH" -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          APP_DIR=$(find build/Build/Products/Release-iphoneos -name "*.app" -maxdepth 1 | head -1)
+          mkdir -p "$CM_BUILD_DIR/build/ios/ipa/Payload"
+          cp -R "$APP_DIR" "$CM_BUILD_DIR/build/ios/ipa/Payload/"
+          cd "$CM_BUILD_DIR/build/ios/ipa"
+          zip -qry "app.ipa" Payload
+          rm -rf Payload
     artifacts:
       - build/ios/ipa/*.ipa
 
