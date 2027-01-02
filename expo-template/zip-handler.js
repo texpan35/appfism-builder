@@ -111,9 +111,6 @@ module.exports = async function (buildConfig) {
   if (!fs.existsSync(destIcon) || !ensureValidPng1024(destIcon)) {
     await resolveSiteLogo(buildConfig.websiteUrl, destIcon);
   }
-    if (!fs.existsSync(destIcon) || !ensureValidPng1024(destIcon)) {
-    await resolveSiteLogo(buildConfig.websiteUrl, destIcon);
-  }
 
   const hasIcon = fs.existsSync(destIcon);
   const appJson = {
@@ -138,6 +135,4 @@ module.exports = async function (buildConfig) {
     },
   };
   fs.writeFileSync("app.json", JSON.stringify(appJson, null, 2));
-};
-
 };
