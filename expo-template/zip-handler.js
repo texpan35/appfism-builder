@@ -111,4 +111,33 @@ module.exports = async function (buildConfig) {
   if (!fs.existsSync(destIcon) || !ensureValidPng1024(destIcon)) {
     await resolveSiteLogo(buildConfig.websiteUrl, destIcon);
   }
+    if (!fs.existsSync(destIcon) || !ensureValidPng1024(destIcon)) {
+    await resolveSiteLogo(buildConfig.websiteUrl, destIcon);
+  }
+
+  const hasIcon = fs.existsSync(destIcon);
+  const appJson = {
+    expo: {
+      name: buildConfig.appName || "AppFism App",
+      slug: (buildConfig.appName || "appfism-app").toLowerCase().replace(/[^a-z0-9]+/g, "-") || "appfism-app",
+      version: "1.0.0",
+      orientation: "portrait",
+      ...(hasIcon ? { icon: "./assets/icon.png" } : {}),
+      ios: {
+        bundleIdentifier: buildConfig.packageName || "com.appfism.wrapper",
+        buildNumber: String(Math.floor(Date.now() / 60000)),
+        supportsTablet: true,
+        infoPlist: {
+          NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
+        },
+      },
+      android: {
+        package: buildConfig.packageName || "com.appfism.wrapper",
+        versionCode: Math.floor(Date.now() / 60000),
+      },
+    },
+  };
+  fs.writeFileSync("app.json", JSON.stringify(appJson, null, 2));
+};
+
 };
