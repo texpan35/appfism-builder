@@ -5,10 +5,14 @@ const cp = require("child_process");
 function ensureValidPng1024(filePath) {
   try {
     if (!fs.existsSync(filePath) || fs.statSync(filePath).size < 100) return false;
-    cp.execSync(`sips -s format png -z 1024 1024 "${filePath}" --out "${filePath}"`, { stdio: "ignore" });
-    return fs.existsSync(filePath) && fs.statSync(filePath).size > 200;
+    const outPng = filePath + ".clean.png";
+    cp.execSync(`sips -s format png -z 1024 1024 "${filePath}" --out "${outPng}"`, { stdio: "ignore" });
+    if (!fs.existsSync(outPng) || fs.statSync(outPng).size < 500) return false;
+    cp.execSync(`sips -s formatOptions normal "${outPng}" --out "${filePath}"`, { stdio: "ignore" });
+    try { fs.unlinkSync(outPng); } catch (_) {}
+    return fs.existsSync(filePath) && fs.statSync(filePath).size > 500;
   } catch (_) {
-    return fs.existsSync(filePath) && fs.statSync(filePath).size > 200;
+    return false;
   }
 }
 
@@ -29,27 +33,34 @@ async function fetchToFile(url, dest) {
 async function resolveSiteLogo(websiteUrl, destIcon) {
   if (!websiteUrl || !websiteUrl.startsWith("http")) return false;
   try {
-    const res = await fetch(websiteUrl, { redirect: "follow" });
-    if (!res.ok) return false;
-    const html = await res.text();
-    const base = new URL(res.url || websiteUrl);
+    const base = new URL(websiteUrl);
     const candidates = [];
-    const patterns = [
-      /<link[^>]+rel=["'][^"']*apple-touch-icon[^"']*["'][^>]+href=["']([^"']+)["']/gi,
-      /<link[^>]+href=["']([^"']+)["'][^>]+rel=["'][^"']*apple-touch-icon[^"']*["']/gi,
-      /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/gi,
-      /<link[^>]+rel=["'][^"']*icon[^"']*["'][^>]+href=["']([^"']+)["']/gi,
-    ];
-    for (const rx of patterns) {
-      let m;
-      while ((m = rx.exec(html)) !== null) {
-        try {
-          const abs = new URL(m[1], base).href;
-          if (!abs.startsWith("data:") && !candidates.includes(abs)) candidates.push(abs);
-        } catch (_) {}
+    try {
+      const res = await fetch(websiteUrl, { redirect: "follow" });
+      if (res.ok) {
+        const html = await res.text();
+        const patterns = [
+          /<link[^>]+rel=["'][^"']*apple-touch-icon[^"']*["'][^>]+href=["']([^"']+)["']/gi,
+          /<link[^>]+href=["']([^"']+)["'][^>]+rel=["'][^"']*apple-touch-icon[^"']*["']/gi,
+          /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/gi,
+          /<link[^>]+rel=["'][^"']*icon[^"']*["'][^>]+href=["']([^"']+)["']/gi,
+          /<img[^>]+src=["']([^"']*(?:logo|icon|brand)[^"']*\.(?:png|jpg|jpeg|webp))["']/gi,
+        ];
+        for (const rx of patterns) {
+          let m;
+          while ((m = rx.exec(html)) !== null) {
+            try {
+              const abs = new URL(m[1], base).href;
+              if (!abs.startsWith("data:") && !candidates.includes(abs)) candidates.push(abs);
+            } catch (_) {}
+          }
+        }
       }
-    }
+    } catch (_) {}
+
     candidates.push(new URL("/apple-touch-icon.png", base).href);
+    candidates.push(new URL("/logo.png", base).href);
+    candidates.push(`https://google.com{base.hostname}&sz=512`);
     candidates.push(new URL("/favicon.ico", base).href);
 
     for (const u of candidates) {
@@ -101,7 +112,10 @@ async function resolveSiteLogo(websiteUrl, destIcon) {
           packageName: row.package_name || cfg.packageName,
           websiteUrl: row.website_url || cfg.websiteUrl,
         };
-        if (rc.customIcon) await fetchToFile(rc.customIcon, destIcon);
+        if (rc.customIcon) {
+          await fetchToFile(rc.customIcon, destIcon);
+          ensureValidPng1024(destIcon);
+        }
         if (rc.customSplashScreen) await fetchToFile(rc.customSplashScreen, path.resolve("assets/splash.png"));
         if (rc.sourceArchiveUrl && (rc.sourceType === "html" || rc.sourceType === "zip")) {
           if (await fetchToFile(rc.sourceArchiveUrl, "source_pkg")) {
@@ -117,6 +131,7 @@ async function resolveSiteLogo(websiteUrl, destIcon) {
                   .trim();
                 if (!fs.existsSync(destIcon) && foundIcon && fs.existsSync(foundIcon)) {
                   fs.copyFileSync(foundIcon, destIcon);
+                  ensureValidPng1024(destIcon);
                 }
               } catch (_) {}
             }
@@ -134,7 +149,7 @@ async function resolveSiteLogo(websiteUrl, destIcon) {
     }
   }
 
-  if (!fs.existsSync(destIcon) || !ensureValidPng1024(destIcon)) {
+  if (!fs.existsSync(destIcon) || fs.statSync(destIcon).size < 500) {
     await resolveSiteLogo(cfg.websiteUrl, destIcon);
   }
 
