@@ -138,6 +138,11 @@ async function resolveSiteLogo(websiteUrl, destIcon) {
     await resolveSiteLogo(cfg.websiteUrl, destIcon);
   }
 
+  if (fs.existsSync(destIcon)) {
+    fs.mkdirSync("resources", { recursive: true });
+    fs.copyFileSync(destIcon, path.resolve("resources/icon.png"));
+  }
+
   let allowHost = "*";
   try {
     allowHost = new URL(cfg.websiteUrl).hostname;
