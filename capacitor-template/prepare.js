@@ -8,12 +8,29 @@ function ensureValidPng1024(filePath) {
     const outPng = filePath + ".clean.png";
     cp.execSync(`sips -s format png -z 1024 1024 "${filePath}" --out "${outPng}"`, { stdio: "ignore" });
     if (!fs.existsSync(outPng) || fs.statSync(outPng).size < 500) return false;
-    cp.execSync(`sips -s formatOptions normal "${outPng}" --out "${filePath}"`, { stdio: "ignore" });
-    try { fs.unlinkSync(outPng); } catch (_) {}
+    fs.renameSync(outPng, filePath);
     return fs.existsSync(filePath) && fs.statSync(filePath).size > 500;
   } catch (_) {
-    return false;
+    return fs.existsSync(filePath) && fs.statSync(filePath).size > 500;
   }
+}
+
+function findIconRecursive(dir) {
+  if (!fs.existsSync(dir)) return null;
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  for (const e of entries) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory() && e.name !== "node_modules" && e.name !== ".git") {
+      const found = findIconRecursive(full);
+      if (found) return found;
+    } else if (e.isFile()) {
+      const low = e.name.toLowerCase();
+      if ((low === "icon.png" || low.includes("icon") || low.includes("logo")) && low.endsWith(".png")) {
+        if (fs.statSync(full).size > 1000) return full;
+      }
+    }
+  }
+  return null;
 }
 
 async function fetchToFile(url, dest) {
@@ -28,56 +45,6 @@ async function fetchToFile(url, dest) {
   } catch (_) {
     return false;
   }
-}
-
-async function resolveSiteLogo(websiteUrl, destIcon) {
-  if (!websiteUrl || !websiteUrl.startsWith("http")) return false;
-  try {
-    const base = new URL(websiteUrl);
-    const candidates = [];
-    try {
-      const res = await fetch(websiteUrl, { redirect: "follow" });
-      if (res.ok) {
-        const html = await res.text();
-        const patterns = [
-          /<link[^>]+rel=["'][^"']*apple-touch-icon[^"']*["'][^>]+href=["']([^"']+)["']/gi,
-          /<link[^>]+href=["']([^"']+)["'][^>]+rel=["'][^"']*apple-touch-icon[^"']*["']/gi,
-          /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/gi,
-          /<link[^>]+rel=["'][^"']*icon[^"']*["'][^>]+href=["']([^"']+)["']/gi,
-          /<img[^>]+src=["']([^"']*(?:logo|icon|brand)[^"']*\.(?:png|jpg|jpeg|webp))["']/gi,
-        ];
-        for (const rx of patterns) {
-          let m;
-          while ((m = rx.exec(html)) !== null) {
-            try {
-              const abs = new URL(m[1], base).href;
-              if (!abs.startsWith("data:") && !candidates.includes(abs)) candidates.push(abs);
-            } catch (_) {}
-          }
-        }
-      }
-    } catch (_) {}
-
-    candidates.push(new URL("/apple-touch-icon.png", base).href);
-    candidates.push(new URL("/logo.png", base).href);
-    candidates.push(`https://google.com{base.hostname}&sz=512`);
-    candidates.push(new URL("/favicon.ico", base).href);
-
-    for (const u of candidates) {
-      const tmp = destIcon + ".tmp";
-      if (await fetchToFile(u, tmp)) {
-        if (ensureValidPng1024(tmp)) {
-          fs.renameSync(tmp, destIcon);
-          console.log("Site logosu cekildi ve 1024x1024 PNG yapildi:", u);
-          return true;
-        }
-        try { fs.unlinkSync(tmp); } catch (_) {}
-      }
-    }
-  } catch (e) {
-    console.log("Site logo cekme hatasi:", e.message);
-  }
-  return false;
 }
 
 (async () => {
@@ -116,7 +83,6 @@ async function resolveSiteLogo(websiteUrl, destIcon) {
           await fetchToFile(rc.customIcon, destIcon);
           ensureValidPng1024(destIcon);
         }
-        if (rc.customSplashScreen) await fetchToFile(rc.customSplashScreen, path.resolve("assets/splash.png"));
         if (rc.sourceArchiveUrl && (rc.sourceType === "html" || rc.sourceType === "zip")) {
           if (await fetchToFile(rc.sourceArchiveUrl, "source_pkg")) {
             if (rc.sourceType === "html") {
@@ -125,15 +91,15 @@ async function resolveSiteLogo(websiteUrl, destIcon) {
             } else {
               try {
                 cp.execSync("mkdir -p source_dir && unzip -o source_pkg -d source_dir");
-                const foundIcon = cp
-                  .execSync("find source_dir -maxdepth 4 \\( -iname '*icon*.png' -o -iname '*logo*.png' -o -iname 'apple-touch-icon*' \\) | head -1")
-                  .toString()
-                  .trim();
-                if (!fs.existsSync(destIcon) && foundIcon && fs.existsSync(foundIcon)) {
+                const foundIcon = findIconRecursive("source_dir");
+                if (!fs.existsSync(destIcon) && foundIcon) {
                   fs.copyFileSync(foundIcon, destIcon);
                   ensureValidPng1024(destIcon);
+                  console.log("ZIP icinden ikon bulundu ve 1024x1024 yapildi:", foundIcon);
                 }
-              } catch (_) {}
+              } catch (e) {
+                console.log("ZIP acma uyarisi:", e.message);
+              }
             }
           }
         }
@@ -149,13 +115,10 @@ async function resolveSiteLogo(websiteUrl, destIcon) {
     }
   }
 
-  if (!fs.existsSync(destIcon) || fs.statSync(destIcon).size < 500) {
-    await resolveSiteLogo(cfg.websiteUrl, destIcon);
-  }
-
   if (fs.existsSync(destIcon)) {
     fs.mkdirSync("resources", { recursive: true });
     fs.copyFileSync(destIcon, path.resolve("resources/icon.png"));
+    console.log("Ikon hazir (boyut):", fs.statSync(destIcon).size);
   }
 
   let allowHost = "*";
