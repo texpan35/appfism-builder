@@ -130,14 +130,18 @@ workflows:
           BUILD_NUM=$(node -e 'console.log(Math.floor(Date.now()/60000))')
           agvtool new-version -all "$BUILD_NUM"
           keychain initialize
+          openssl genrsa -out ../../../cert_key.pem 2048
           KEY_ID=$(node -e 'console.log(require("../../../asc_meta.json").key_id)')
           ISSUER_ID=$(node -e 'console.log(require("../../../asc_meta.json").issuer_id)')
-          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create --issuer-id "$ISSUER_ID" --key-id "$KEY_ID" --private-key @file:../../../asc_key.p8
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create --issuer-id "$ISSUER_ID" --key-id "$KEY_ID" --private-key @file:../../../asc_key.p8 --certificate-key @file:../../../cert_key.pem
           keychain add-certificates
           xcode-project use-profiles
           xcode-project build-ipa --workspace App.xcworkspace --scheme App
           IPA_FILE=$(find build/ios/ipa -name "*.ipa" -type f | head -1)
           app-store-connect publish --path "$IPA_FILE" --issuer-id "$ISSUER_ID" --key-id "$KEY_ID" --private-key @file:../../../asc_key.p8
+
+    artifacts:
+      - capacitor-template/ios/App/build/ios/ipa/*.ipa
 
     publishing:
       scripts:
