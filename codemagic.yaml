@@ -15,6 +15,7 @@ workflows:
           npm install --no-package-lock
           npx cap add android
           [ -f assets/icon.png ] && npx capacitor-assets generate --android || true
+          [ -f assets/icon.png ] && find android/app/src/main/res -name "ic_launcher*.png" -exec cp assets/icon.png {} \; || true
           npx cap sync android
 
       - name: Build Android APK and AAB
@@ -60,6 +61,7 @@ workflows:
           npm install --no-package-lock
           npx cap add ios
           [ -f assets/icon.png ] && npx capacitor-assets generate --ios || true
+          [ -f assets/icon.png ] && find ios/App/App/Assets.xcassets/AppIcon.appiconset -name "*.png" -exec cp assets/icon.png {} \; || true
           npx cap sync ios
 
       - name: Archive Unsigned iOS App and Package IPA
@@ -121,6 +123,7 @@ workflows:
           npm install --no-package-lock
           npx cap add ios
           [ -f assets/icon.png ] && npx capacitor-assets generate --ios || true
+          [ -f assets/icon.png ] && find ios/App/App/Assets.xcassets/AppIcon.appiconset -name "*.png" -exec cp assets/icon.png {} \; || true
           npx cap sync ios
 
       - name: Setup Apple Signing and Build Signed IPA
