@@ -1,0 +1,18 @@
+{
+  "name": "appfism-capacitor-app",
+  "version": "1.0.0",
+  "description": "AppFism Native Wrapper",
+  "scripts": {
+    "build": "echo ok"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/ios": "^6.2.0",
+    "@capacitor/status-bar": "^6.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5"
+  }
+}
