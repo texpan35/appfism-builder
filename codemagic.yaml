@@ -49,7 +49,7 @@ workflows:
     max_build_duration: 30
     environment:
       node: 22
-      xcode: "16.2"
+      xcode: "26.2"
       cocoapods: default
     scripts:
       - name: Prepare Capacitor project and fetch config
@@ -110,7 +110,7 @@ workflows:
     max_build_duration: 30
     environment:
       node: 22
-      xcode: "16.2"
+      xcode: "26.2"
       cocoapods: default
     scripts:
       - name: Prepare Capacitor project and fetch store credentials
