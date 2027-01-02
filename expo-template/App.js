@@ -9,20 +9,10 @@ import {
   BackHandler,
   ActivityIndicator,
   Linking,
-  Platform,
 } from "react-native";
 import { WebView } from "react-native-webview";
 import { Ionicons } from "@expo/vector-icons";
-import * as Notifications from "expo-notifications";
 import config from "./runtime-config.json";
-
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
 
 const INJECTED_VIEWPORT_FIX = `
   (function() {
@@ -72,27 +62,6 @@ export default function App() {
             url: config.websiteUrl || "https://appfism.com",
           },
         ];
-
-  useEffect(() => {
-    const registerPush = async () => {
-      try {
-        const { status: existingStatus } =
-          await Notifications.getPermissionsAsync();
-        let finalStatus = existingStatus;
-        if (existingStatus !== "granted") {
-          const { status } = await Notifications.requestPermissionsAsync();
-          finalStatus = status;
-        }
-        if (finalStatus === "granted" && Platform.OS === "android") {
-          await Notifications.setNotificationChannelAsync("default", {
-            name: "default",
-            importance: Notifications.AndroidImportance.MAX,
-          });
-        }
-      } catch (_) {}
-    };
-    registerPush();
-  }, []);
 
   useEffect(() => {
     const onBackPress = () => {
